@@ -1,0 +1,313 @@
+/* Web vault layout: sidebar, list pane, detail pane. Components come from @arx/ui/styles.css. */
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+.shell {
+  display: grid;
+  grid-template-columns: 248px 1fr;
+  height: 100%;
+}
+
+/* ------------------------------------------------------------------------------------------ sidebar */
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+}
+.sidebar-head {
+  padding: 18px 18px 12px;
+}
+.nav {
+  flex: 1;
+  overflow-y: auto;
+  padding: 4px 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-2);
+  font-weight: 550;
+  text-align: left;
+  cursor: pointer;
+}
+.nav-item:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.nav-item.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.nav-item.folder {
+  padding-right: 4px;
+}
+.nav-item.folder .plain-btn {
+  gap: 10px;
+  height: 34px;
+  color: inherit;
+}
+.nav-item .nav-edit {
+  opacity: 0;
+}
+.nav-item:hover .nav-edit,
+.nav-item .nav-edit:focus-visible {
+  opacity: 1;
+}
+.nav-count {
+  font-size: 12px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.nav-section {
+  display: flex;
+  align-items: center;
+  margin-top: 14px;
+  padding: 0 4px 4px 10px;
+  min-height: 28px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.nav-empty {
+  padding: 2px 10px 4px;
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+.sidebar-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px 14px;
+  border-top: 1px solid var(--border);
+}
+.spin {
+  animation: arx-spin 0.8s linear infinite;
+}
+
+/* -------------------------------------------------------------------------------------------- panes */
+
+.main {
+  display: grid;
+  grid-template-columns: minmax(300px, 380px) 1fr;
+  min-width: 0;
+  min-height: 0;
+}
+.list-pane,
+.page-pane {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  background: var(--bg);
+  border-right: 1px solid var(--border);
+}
+.page-pane {
+  grid-column: 1 / -1;
+  border-right: 0;
+}
+/* Codes and passkeys use the whole width: no detail pane next to them. */
+.main:not(:has(.detail-pane)) .list-pane {
+  grid-column: 1 / -1;
+  border-right: 0;
+}
+.pane-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 16px 10px;
+  min-height: 62px;
+}
+.pane-head h1 {
+  font-size: 19px;
+}
+.search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 16px 8px;
+  padding: 0 12px;
+  height: 38px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-3);
+}
+.search:focus-within {
+  border-color: var(--accent);
+  box-shadow: var(--focus);
+}
+.search-input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  height: 100%;
+}
+.list-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 8px 16px;
+}
+.pad {
+  padding: 4px 8px;
+}
+.page-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 4px 16px 40px;
+}
+.page-body > * {
+  max-width: 720px;
+}
+
+.detail-pane {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  background: var(--bg);
+}
+.detail-inner {
+  max-width: 720px;
+  padding: 22px 28px 48px;
+}
+.detail-title {
+  margin-bottom: 16px;
+  font-size: 19px;
+}
+.detail-empty {
+  height: 100%;
+}
+
+.mobile-only,
+.detail-back {
+  display: none;
+}
+.scrim {
+  display: none;
+}
+
+/* ------------------------------------------------------------------------------------------- mobile */
+
+@media (max-width: 1100px) {
+  .main {
+    grid-template-columns: minmax(280px, 340px) 1fr;
+  }
+  .detail-inner {
+    padding: 18px 20px 40px;
+  }
+}
+
+@media (max-width: 860px) {
+  .shell {
+    grid-template-columns: 1fr;
+  }
+  .sidebar {
+    position: fixed;
+    z-index: 40;
+    inset: 0 auto 0 0;
+    width: 272px;
+    transform: translateX(-100%);
+    transition: transform 0.18s ease;
+    box-shadow: var(--shadow-pop);
+  }
+  .drawer-open .sidebar {
+    transform: none;
+  }
+  .scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    border: 0;
+    background: rgba(10, 13, 20, 0.4);
+  }
+  .drawer-open .scrim {
+    display: block;
+  }
+  .mobile-only,
+  .detail-back {
+    display: inline-flex;
+  }
+  .main {
+    grid-template-columns: 1fr;
+  }
+  .list-pane {
+    border-right: 0;
+  }
+  .detail-pane {
+    display: none;
+  }
+  .detail-open .detail-pane {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+  }
+  .pane-head {
+    padding: 12px 12px 8px;
+  }
+  .search {
+    margin: 0 12px 8px;
+  }
+  .list-scroll {
+    padding: 0 4px 16px;
+  }
+  .detail-inner {
+    padding: 14px 14px 40px;
+  }
+}
+
+/* ------------------------------------------------------------------------- extension install page */
+
+.install-wrap {
+  min-height: 100%;
+  display: flex;
+  justify-content: center;
+  padding: 32px 16px;
+}
+.install {
+  width: 100%;
+  max-width: 640px;
+}
+.install h1 {
+  margin: 0;
+  font-size: 20px;
+}
+.install-download {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.install-body {
+  margin: 0;
+  padding: 4px 14px 14px;
+}
+.install-steps {
+  gap: 10px;
+  padding-left: 34px;
+}
+.install-steps .icon-btn {
+  vertical-align: middle;
+}
+.install-steps code {
+  overflow-wrap: anywhere;
+}

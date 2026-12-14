@@ -1,0 +1,34 @@
+# Arx — пользовательский юнит systemd (systemd --user, linger включён), один на все ноды.
+# Ставит и обновляет его deploy/workstation/release.sh; вручную копировать не нужно.
+# Наружу: ваш домен → Cloudflare Tunnel (или другой прокси) → http://127.0.0.1:4160.
+#
+# Раскладка: код — ~/.local/share/arx/releases/<время>-<коммит>, активный релиз — симлинк
+# ~/.local/share/arx/current, данные (arx.db, server.key) — ~/.local/share/arx/data,
+# настройки — ~/.config/arx/environment (0600). Bun — своя версия из packageManager релиза
+# (~/.local/share/arx/bun/<версия>/bun, в релизе — симлинк .runtime/bun): общий ~/.bun не трогаем.
+
+[Unit]
+Description=Arx — менеджер паролей
+After=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=10
+
+[Service]
+Type=simple
+WorkingDirectory=%h/.local/share/arx/current
+EnvironmentFile=%h/.config/arx/environment
+# --no-env-file: все настройки — только из EnvironmentFile, случайный .env в каталоге релиза не подмешивается.
+ExecStart=%h/.local/share/arx/current/.runtime/bun run --no-env-file apps/server/src/index.ts
+# Сервер сам корректно завершается по SIGTERM (дожидается текущих запросов).
+KillSignal=SIGTERM
+TimeoutStopSec=20
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=arx
+
+[Install]
+WantedBy=default.target

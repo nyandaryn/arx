@@ -1,0 +1,12 @@
+node_modules/
+dist/
+data/
+*.db
+*.db-shm
+*.db-wal
+.env
+apps/server/dev.env
+e2e/.artifacts/
+.DS_Store
+# Локальные скилы и настройки Claude Code: процедуры деплоя на конкретные серверы в репозиторий не попадают.
+.claude/

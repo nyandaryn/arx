@@ -1,0 +1,19 @@
+{
+  "name": "@arx/extension",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@arx/core": "workspace:*",
+    "@arx/shared": "workspace:*",
+    "@arx/ui": "workspace:*",
+    "lucide-react": "1.61.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/chrome": "0.3.6",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0"
+  }
+}

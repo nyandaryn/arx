@@ -1,0 +1,288 @@
+/* Extension pages: popup, passkey prompt, save bar, inline menu. Builds on @arx/ui/styles.css. */
+
+/* ------------------------------------------------------------------------------------------- popup */
+
+body.popup {
+  width: 380px;
+  height: 580px;
+  overflow: hidden;
+}
+body.popup #root {
+  height: 100%;
+  /* Auth screens scroll here; the unlocked layout scrolls inside .popup-scroll. */
+  overflow-y: auto;
+}
+.popup-page {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+.popup-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 10px 8px 14px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.popup-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 10px 2px;
+  padding: 0 10px;
+  height: 36px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.popup-search:focus-within {
+  border-color: var(--accent);
+  box-shadow: var(--focus);
+}
+.popup-search-input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+}
+.popup-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: 8px;
+}
+.popup-page > .popup-scroll:only-child {
+  padding: 14px;
+}
+.popup-pad {
+  padding: 8px 12px;
+}
+.popup-title {
+  margin-bottom: 14px;
+}
+.popup-fill-bar {
+  position: sticky;
+  bottom: -14px;
+  margin: 14px -14px -14px;
+  padding: 12px 14px;
+  background: var(--bg);
+  border-top: 1px solid var(--border);
+}
+.popup-tabs {
+  display: flex;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+.popup-tab {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 7px 0 6px;
+  border: 0;
+  background: transparent;
+  color: var(--text-3);
+  font-size: 11px;
+  cursor: pointer;
+}
+.popup-tab:hover {
+  color: var(--text-2);
+}
+.popup-tab.active {
+  color: var(--accent);
+}
+.popup-tab:focus-visible {
+  outline: none;
+  box-shadow: inset var(--focus);
+}
+.popup-never {
+  padding: 4px 6px 4px 12px;
+}
+.popup .codes-grid {
+  grid-template-columns: 1fr;
+}
+.spin {
+  animation: arx-spin 0.9s linear infinite;
+}
+@keyframes arx-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ------------------------------------------------------------------------------------ passkey prompt */
+
+body.prompt #root {
+  min-height: 100vh;
+}
+.prompt-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 18px;
+  height: 100vh;
+  overflow-y: auto;
+}
+/* The choice list takes the free height and scrolls; the password and buttons stay in view. */
+.prompt-body {
+  flex: 1;
+  min-height: 0;
+}
+.prompt-site {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.prompt-site-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.prompt-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 0 1 auto;
+  min-height: 120px;
+  overflow-y: auto;
+  /* Room for the focus ring inside the scroll box. */
+  padding: 3px;
+  margin: -3px;
+}
+.prompt-search {
+  flex: none;
+  margin: 0;
+}
+.prompt-empty {
+  padding: 8px 12px;
+}
+.prompt-choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  text-align: left;
+  cursor: pointer;
+}
+.prompt-choice:hover {
+  border-color: var(--border-strong);
+}
+.prompt-choice[aria-checked="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.prompt-choice:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+}
+.prompt-foot {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* ------------------------------------------------------------------------- save bar & inline menu */
+
+html.framed,
+html.framed body,
+html.framed #root {
+  background: transparent;
+  height: 100%;
+  overflow: hidden;
+}
+.bar {
+  /* Natural height: the bar reports it and the content script sizes the frame to match. */
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+.bar-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+/* Right-aligned; on a narrow bar it wraps to its own line instead of being cut off. */
+.bar-never {
+  margin-left: auto;
+  padding: 0 6px;
+  color: var(--text-3);
+  font-weight: 500;
+}
+.bar-never:hover:not(:disabled) {
+  color: var(--text-2);
+}
+.inline {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.inline-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  flex: none;
+  padding: 0 8px 0 12px;
+  border-bottom: 1px solid var(--border);
+  font-weight: 650;
+  font-size: 13px;
+}
+.inline-list {
+  flex: 1;
+  overflow-y: auto;
+}
+.inline-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 52px;
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.inline-row:hover,
+.inline-row:focus-visible {
+  outline: none;
+  background: var(--surface-2);
+}
+.inline-msg {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+}

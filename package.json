@@ -1,0 +1,35 @@
+{
+  "name": "arx",
+  "version": "0.3.3",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "e2e"
+  ],
+  "packageManager": "bun@1.4.3",
+  "engines": {
+    "bun": ">=1.4.3"
+  },
+  "scripts": {
+    "dev": "bun --env-file=apps/server/dev.env --watch apps/server/src/index.ts",
+    "dev:web": "bun --hot apps/web/dev.ts",
+    "build": "bun run build:web",
+    "build:web": "bun apps/web/build.ts",
+    "build:extension": "bun apps/extension/build.ts",
+    "start": "NODE_ENV=production bun apps/server/src/index.ts",
+    "admin": "bun apps/server/src/cli.ts",
+    "test": "bun test packages apps/server apps/web",
+    "test:e2e": "bun test e2e",
+    "typecheck": "tsc -p packages/shared && tsc -p packages/core && tsc -p packages/ui && tsc -p apps/server && tsc -p apps/web && tsc -p apps/extension && tsc -p e2e",
+    "lint": "biome check",
+    "check": "bun run typecheck && bun run lint && bun run test"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.3",
+    "@types/bun": "1.4.4",
+    "typescript": "7.0.2"
+  }
+}
