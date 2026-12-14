@@ -5,13 +5,18 @@ import {
   generatePassword,
   generateSshKey,
   type ItemUri,
+  isSshKey,
   isValidTotp,
   type LoginItem,
+  linkedSshKey,
   newLogin,
   newNote,
+  newServer,
   newSshKey,
   normalizeUri,
+  parseSshPort,
   publicKeyFromPrivate,
+  type ServerItem,
   type SshKeyItem,
   type SshKeyProblem,
   sshKeyLabel,
@@ -45,6 +50,7 @@ import {
   Field,
   IconButton,
   PasswordInput,
+  Select,
   StrengthMeter,
   TextArea,
   TextInput,
@@ -64,12 +70,14 @@ const TAB_LABELS: Record<EditableItem['type'], string> = {
   login: 'Логин',
   note: 'Заметка',
   ssh: 'SSH-ключ',
+  server: 'Сервер',
 };
 
 const NAME_PLACEHOLDERS: Record<EditableItem['type'], string> = {
   login: 'Например, GitHub',
   note: 'Название заметки',
   ssh: 'Например, рабочий сервер',
+  server: 'Например, prod-web-1',
 };
 
 const SSH_PROBLEMS: Record<SshKeyProblem, string> = {
@@ -105,6 +113,8 @@ export function ItemEditor(props: EditorProps) {
     structuredClone(props.entry?.item ?? props.initial ?? newLogin({})),
   );
   const [generator, setGenerator] = useState(false);
+  // The port is typed as text: while it is being edited it may be empty or not a number yet.
+  const [portText, setPortText] = useState(() => String(draft.type === 'server' ? draft.server.port : 22));
   const [triedSave, setTriedSave] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const folders = snapshot.entries.filter((e) => e.item.type === 'folder');
@@ -116,14 +126,33 @@ export function ItemEditor(props: EditorProps) {
   const setSsh = (patch: Partial<SshKeyItem['ssh']>) =>
     setDraft((d) => (d.type === 'ssh' ? { ...d, ssh: { ...d.ssh, ...patch } } : d));
 
+  const setServer = (patch: Partial<ServerItem['server']>) =>
+    setDraft((d) => (d.type === 'server' ? { ...d, server: { ...d.server, ...patch } } : d));
+
+  /** The password field of the item being edited: a login's, or a server account's. */
+  const setPassword = (password: string) => {
+    setLogin({ password });
+    setServer({ password });
+  };
+
   const totpInvalid =
     draft.type === 'login' && draft.login.totp.trim() !== '' && !isValidTotp(draft.login.totp);
   const nameMissing = !draft.name.trim();
   const sshProblem = draft.type === 'ssh' ? sshKeyProblem(draft.ssh) : null;
+  const port = draft.type === 'server' ? parseSshPort(portText) : null;
+  const hostProblem =
+    draft.type !== 'server'
+      ? null
+      : !draft.server.host.trim()
+        ? 'Укажите адрес сервера'
+        : /\s/.test(draft.server.host.trim())
+          ? 'В адресе не должно быть пробелов'
+          : null;
+  const portProblem = draft.type === 'server' && port === null ? 'Порт — число от 1 до 65535' : null;
 
   const save = useAction(async () => {
     setTriedSave(true);
-    if (nameMissing || totpInvalid || sshProblem) return undefined;
+    if (nameMissing || totpInvalid || sshProblem || hostProblem || portProblem) return undefined;
     let item: Draft = { ...draft, name: draft.name.trim() };
     if (item.type === 'login') {
       const uris = item.login.uris
@@ -134,6 +163,12 @@ export function ItemEditor(props: EditorProps) {
       item = withPasswordChange(before, item);
     }
     if (item.type === 'ssh') item = { ...item, ssh: await finalizeSshKey(item.ssh) };
+    if (item.type === 'server') {
+      const { host, username } = item.server;
+      const server = { ...item.server, host: host.trim(), username: username.trim(), port: port ?? 22 };
+      const before = props.entry?.item.type === 'server' ? props.entry.item : null;
+      item = withPasswordChange(before, { ...item, server });
+    }
     const saved = await vault.save(item, props.entry?.id);
     toast(props.entry ? 'Сохранено' : 'Создано');
     props.onSaved(saved);
@@ -164,7 +199,7 @@ export function ItemEditor(props: EditorProps) {
     >
       {!props.entry && (
         <div className="tabs" role="tablist">
-          {(['login', 'note', 'ssh'] as const).map((t) => (
+          {(['login', 'note', 'ssh', 'server'] as const).map((t) => (
             <button
               key={t}
               type="button"
@@ -176,6 +211,7 @@ export function ItemEditor(props: EditorProps) {
                   if (d.type === t) return d;
                   const kept = { name: d.name, notes: d.notes, folderId: d.folderId, favorite: d.favorite };
                   if (t === 'login') return newLogin(kept);
+                  if (t === 'server') return newServer(kept);
                   return t === 'note' ? newNote(kept) : newSshKey(kept);
                 })
               }
@@ -352,6 +388,18 @@ export function ItemEditor(props: EditorProps) {
         </>
       )}
 
+      {draft.type === 'server' && (
+        <ServerFields
+          server={draft.server}
+          portText={portText}
+          hostError={triedSave ? hostProblem : null}
+          portError={portProblem}
+          onChange={setServer}
+          onPortText={setPortText}
+          onGenerator={() => setGenerator(true)}
+        />
+      )}
+
       {draft.type === 'ssh' && (
         <SshKeyFields
           ssh={draft.ssh}
@@ -404,9 +452,7 @@ export function ItemEditor(props: EditorProps) {
         </Button>
       </div>
 
-      {generator && (
-        <GeneratorModal onUse={(password) => setLogin({ password })} onClose={() => setGenerator(false)} />
-      )}
+      {generator && <GeneratorModal onUse={setPassword} onClose={() => setGenerator(false)} />}
     </form>
   );
 }
@@ -567,6 +613,113 @@ function SshKeyFields(props: {
           onChange={(passphrase) => onChange({ passphrase })}
           autoComplete="off"
         />
+      </Field>
+    </>
+  );
+}
+
+function ServerFields(props: {
+  server: ServerItem['server'];
+  portText: string;
+  hostError: string | null;
+  portError: string | null;
+  onChange: (patch: Partial<ServerItem['server']>) => void;
+  onPortText: (text: string) => void;
+  onGenerator: () => void;
+}) {
+  const { server, onChange } = props;
+  const snapshot = useSnapshot();
+  const keys = snapshot.entries.filter(isSshKey).filter((e) => !e.item.trashedAt);
+  const link = linkedSshKey(snapshot.entries, server.sshKeyId);
+  return (
+    <>
+      <div className="server-address">
+        <Field label="Адрес" error={props.hostError || undefined}>
+          <TextInput
+            value={server.host}
+            onChange={(e) => onChange({ host: e.target.value })}
+            autoComplete="off"
+            spellCheck={false}
+            autoCapitalize="off"
+            maxLength={253}
+            placeholder="Имя хоста или IP"
+          />
+        </Field>
+        <Field label="Порт" error={props.portError || undefined}>
+          <TextInput
+            value={props.portText}
+            onChange={(e) => props.onPortText(e.target.value)}
+            inputMode="numeric"
+            autoComplete="off"
+            maxLength={5}
+            placeholder="22"
+          />
+        </Field>
+      </div>
+      <Field label="Пользователь">
+        <TextInput
+          value={server.username}
+          onChange={(e) => onChange({ username: e.target.value })}
+          autoComplete="off"
+          spellCheck={false}
+          autoCapitalize="off"
+          placeholder="Учётная запись на сервере"
+        />
+      </Field>
+      <Field label="Пароль" hint="Пароль этой учётной записи: его спрашивает sudo.">
+        <PasswordInput
+          value={server.password}
+          onChange={(password) => onChange({ password })}
+          autoComplete="new-password"
+          extra={
+            <>
+              <IconButton
+                label="Сгенерировать"
+                small
+                onClick={() => onChange({ password: generatePassword() })}
+              >
+                <Dices size={16} />
+              </IconButton>
+              <IconButton label="Генератор" small onClick={props.onGenerator}>
+                <Wand2 size={16} />
+              </IconButton>
+            </>
+          }
+        />
+        {server.password && <StrengthMeter password={server.password} />}
+      </Field>
+      <Field
+        label="SSH-ключ"
+        error={
+          link.state === 'missing'
+            ? 'Привязанный ключ удалён из хранилища. Выберите другой или «Без ключа».'
+            : link.state === 'trashed'
+              ? 'Привязанный ключ лежит в корзине.'
+              : undefined
+        }
+        hint={
+          keys.length === 0
+            ? 'В хранилище пока нет SSH-ключей. Добавьте ключ в разделе «SSH-ключи» и выберите его здесь.'
+            : 'Ключ, которым входят на этот сервер.'
+        }
+      >
+        <Select
+          value={server.sshKeyId ?? ''}
+          onChange={(e) => onChange({ sshKeyId: e.target.value || null })}
+        >
+          <option value="">Без ключа</option>
+          {link.state === 'missing' && server.sshKeyId && (
+            <option value={server.sshKeyId}>Ключ не найден</option>
+          )}
+          {link.state === 'trashed' && (
+            <option value={link.entry.id}>{link.entry.item.name || 'Без названия'} (в корзине)</option>
+          )}
+          {keys.map((k) => (
+            <option key={k.id} value={k.id}>
+              {[k.item.name || 'Без названия', k.item.ssh.fingerprint].filter(Boolean).join(' · ')}
+            </option>
+          ))}
+        </Select>
       </Field>
     </>
   );

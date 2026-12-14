@@ -70,7 +70,8 @@ const trusted: Record<string, Handler> = {
   remove: async (_s, id: string) => (await service()).remove(id),
   trash: async (_s, id: string) => (await service()).trash(id),
   restore: async (_s, id: string) => (await service()).restore(id),
-  importItems: async (_s, items: VaultItem[]) => (await service()).importItems(items),
+  importItems: async (_s, items: VaultItem[], sourceIds?: string[]) =>
+    (await service()).importItems(items, sourceIds ?? undefined),
   verifyPassword: async (_s, password: string) => (await service()).verifyPassword(password),
   changePassword: async (_s, current: string, next: string) =>
     (await service()).changePassword(current, next),

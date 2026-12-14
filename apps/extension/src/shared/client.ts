@@ -96,7 +96,7 @@ export class RemoteVault implements VaultService {
   remove = (id: string) => rpc<void>('remove', id);
   trash = (id: string) => rpc<void>('trash', id);
   restore = (id: string) => rpc<void>('restore', id);
-  importItems = (items: VaultItem[]) => rpc<number>('importItems', items);
+  importItems = (items: VaultItem[], sourceIds?: string[]) => rpc<number>('importItems', items, sourceIds);
   verifyPassword = (password: string) => rpc<boolean>('verifyPassword', password);
   changePassword = (current: string, next: string) => rpc<void>('changePassword', current, next);
   rotateKey = (password: string) => rpc<void>('rotateKey', password);

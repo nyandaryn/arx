@@ -1004,6 +1004,13 @@ p {
   width: 128px;
   flex: none;
 }
+/* A server's host and its port on one line. */
+.server-address {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 96px;
+  gap: 10px;
+  align-items: start;
+}
 .generator-out {
   font-family: var(--mono);
   font-size: 17px;

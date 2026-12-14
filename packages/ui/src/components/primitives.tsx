@@ -5,6 +5,7 @@ import {
   createContext,
   type InputHTMLAttributes,
   type ReactNode,
+  type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
   useCallback,
   useContext,
@@ -123,6 +124,11 @@ export function TextInput({ className, id, ...rest }: InputHTMLAttributes<HTMLIn
 export function TextArea({ className, id, ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
   const control = useFieldControl(id);
   return <textarea className={['textarea', className].filter(Boolean).join(' ')} {...control} {...rest} />;
+}
+
+export function Select({ className, id, ...rest }: SelectHTMLAttributes<HTMLSelectElement>) {
+  const control = useFieldControl(id);
+  return <select className={['select', className].filter(Boolean).join(' ')} {...control} {...rest} />;
 }
 
 /** Password input with a reveal toggle and optional extra buttons (generate, copy). */

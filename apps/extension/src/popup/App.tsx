@@ -124,6 +124,7 @@ function Unlocked() {
               onBack={() => setOverlay(null)}
               onEdit={() => setOverlay({ kind: 'edit', id: entry.id })}
               onDeleted={() => setOverlay(null)}
+              onOpen={(id) => setOverlay({ kind: 'detail', id })}
             />
             {isLogin(entry) && page && (
               <div className="popup-fill-bar">
@@ -251,6 +252,15 @@ function Unlocked() {
 }
 
 function RowActions({ entry, onFill }: { entry: VaultEntry; onFill: ((id: string) => void) | null }) {
+  // A server is never filled into a page: its account and password are only copied.
+  if (entry.item.type === 'server') {
+    return (
+      <>
+        <CopyButton value={entry.item.server.username} what="Пользователь" sensitive={false} />
+        <CopyButton value={entry.item.server.password} what="Пароль" />
+      </>
+    );
+  }
   if (!isLogin(entry)) return null;
   const login = entry.item.login;
   return (

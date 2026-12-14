@@ -6,6 +6,7 @@ import {
   matchesQuery,
   newFolder,
   newLogin,
+  newServer,
   newSshKey,
   type VaultEntry,
 } from '@arx/core';
@@ -47,6 +48,7 @@ import {
   Puzzle,
   RefreshCw,
   Search,
+  Server,
   Settings,
   ShieldCheck,
   SquareTerminal,
@@ -62,7 +64,16 @@ import { AUTOLOCK_CHOICES, setAutoLockMinutes, useAutoLockMinutes } from './auto
 import { ExtensionPage } from './ExtensionPage.tsx';
 import { type Route, useRoute, type View } from './route.ts';
 
-const LIST_VIEWS = new Set<View>(['all', 'favorites', 'logins', 'notes', 'ssh', 'trash', 'folder']);
+const LIST_VIEWS = new Set<View>([
+  'all',
+  'favorites',
+  'logins',
+  'notes',
+  'ssh',
+  'servers',
+  'trash',
+  'folder',
+]);
 
 const TITLES: Record<View, string> = {
   all: 'Все записи',
@@ -70,6 +81,7 @@ const TITLES: Record<View, string> = {
   logins: 'Логины',
   notes: 'Заметки',
   ssh: 'SSH-ключи',
+  servers: 'Серверы',
   codes: 'Коды 2FA',
   passkeys: 'Passkeys',
   trash: 'Корзина',
@@ -95,6 +107,8 @@ function filterFor(route: Route) {
         return e.item.type === 'note';
       case 'ssh':
         return e.item.type === 'ssh';
+      case 'servers':
+        return e.item.type === 'server';
       case 'folder':
         return e.item.folderId === route.folderId;
       default:
@@ -125,6 +139,7 @@ export function VaultLayout() {
       logins: live.filter((e) => e.item.type === 'login').length,
       notes: live.filter((e) => e.item.type === 'note').length,
       ssh: live.filter((e) => e.item.type === 'ssh').length,
+      servers: live.filter((e) => e.item.type === 'server').length,
       codes: live.filter((e) => isLogin(e) && e.item.login.totp).length,
       passkeys: live.reduce((n, e) => n + (isLogin(e) ? e.item.login.passkeys.length : 0), 0),
       trash: snapshot.entries.filter((e) => e.item.type !== 'folder' && e.item.trashedAt).length,
@@ -158,6 +173,14 @@ export function VaultLayout() {
     navigate({ view, ...extra });
   };
 
+  /** Opens an item another one refers to (a server's SSH key, a key's servers) in its own section. */
+  const openItem = (id: string) => {
+    const target = snapshot.entries.find((e) => e.id === id);
+    if (!target || target.item.type === 'folder') return;
+    const { type, trashedAt } = target.item;
+    go(trashedAt ? 'trash' : type === 'ssh' ? 'ssh' : type === 'server' ? 'servers' : 'all', { itemId: id });
+  };
+
   const selected = route.itemId ? snapshot.entries.find((e) => e.id === route.itemId) : undefined;
   const isList = LIST_VIEWS.has(route.view);
   const folderName =
@@ -189,6 +212,7 @@ export function VaultLayout() {
           {nav('logins', <UserRound size={17} />, counts.logins)}
           {nav('notes', <StickyNote size={17} />, counts.notes)}
           {nav('ssh', <SquareTerminal size={17} />, counts.ssh)}
+          {nav('servers', <Server size={17} />, counts.servers)}
           {nav('codes', <ShieldCheck size={17} />, counts.codes)}
           {nav('passkeys', <KeyRound size={17} />, counts.passkeys)}
 
@@ -316,7 +340,11 @@ export function VaultLayout() {
               <div className="detail-inner">
                 <h2 className="detail-title">Новая запись</h2>
                 <ItemEditor
-                  initial={(route.view === 'ssh' ? newSshKey : newLogin)({
+                  initial={(route.view === 'ssh'
+                    ? newSshKey
+                    : route.view === 'servers'
+                      ? newServer
+                      : newLogin)({
                     folderId: route.view === 'folder' ? (route.folderId ?? null) : null,
                     favorite: route.view === 'favorites',
                   })}
@@ -342,6 +370,7 @@ export function VaultLayout() {
                   onEdit={() => navigate({ ...route, mode: 'edit' })}
                   onBack={() => navigate({ ...route, itemId: undefined })}
                   onDeleted={() => navigate({ ...route, itemId: undefined }, { replace: true })}
+                  onOpen={openItem}
                 />
               </div>
             ) : (
@@ -405,6 +434,18 @@ function EmptyList({ view, searching, onNew }: { view: View; searching: boolean;
         <p>Создайте новый ключ или добавьте существующий.</p>
         <Button variant="primary" size="sm" icon={<Plus size={14} />} onClick={onNew}>
           Новый ключ
+        </Button>
+      </div>
+    );
+  }
+  if (view === 'servers') {
+    return (
+      <div className="empty">
+        <Server size={32} />
+        <h3>Серверов пока нет</h3>
+        <p>Сохраните адрес, пользователя и пароль сервера и привяжите SSH-ключ, которым на него входят.</p>
+        <Button variant="primary" size="sm" icon={<Plus size={14} />} onClick={onNew}>
+          Новый сервер
         </Button>
       </div>
     );

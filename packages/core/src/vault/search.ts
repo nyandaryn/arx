@@ -4,7 +4,10 @@ import { isLogin, type LoginItem, type Passkey, type VaultEntry } from './items.
 
 const live = (e: VaultEntry) => e.item.type !== 'folder' && !e.item.trashedAt;
 
-/** Whether an entry matches a free-text query (name, username, site; note text; SSH public key, fingerprint). */
+/**
+ * Whether an entry matches a free-text query (name, username, site; note text; SSH public key, fingerprint;
+ * a server's host and user name).
+ */
 export function matchesQuery(entry: VaultEntry, query: string): boolean {
   const q = query.trim().toLowerCase();
   if (!q) return true;
@@ -13,6 +16,10 @@ export function matchesQuery(entry: VaultEntry, query: string): boolean {
   if (entry.item.type === 'ssh') {
     const { publicKey, fingerprint } = entry.item.ssh;
     return publicKey.toLowerCase().includes(q) || fingerprint.toLowerCase().includes(q);
+  }
+  if (entry.item.type === 'server') {
+    const { host, username } = entry.item.server;
+    return host.toLowerCase().includes(q) || username.toLowerCase().includes(q);
   }
   if (!isLogin(entry)) return false;
   const { username, uris } = entry.item.login;

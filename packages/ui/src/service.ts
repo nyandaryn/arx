@@ -28,7 +28,8 @@ export interface VaultService {
   remove(id: string): Promise<void>;
   trash(id: string): Promise<void>;
   restore(id: string): Promise<void>;
-  importItems(items: VaultItem[]): Promise<number>;
+  /** `sourceIds`: the items' ids in the file they came from, so that links between them survive. */
+  importItems(items: VaultItem[], sourceIds?: string[]): Promise<number>;
 
   verifyPassword(password: string): Promise<boolean>;
   changePassword(currentPassword: string, newPassword: string): Promise<void>;
@@ -66,7 +67,7 @@ export function localVaultService(vault: Vault, fetchFn?: typeof fetch): VaultSe
     remove: (id) => vault.remove(id),
     trash: (id) => vault.trash(id),
     restore: (id) => vault.restore(id),
-    importItems: (items) => vault.importItems(items),
+    importItems: (items, sourceIds) => vault.importItems(items, undefined, sourceIds),
     verifyPassword: (password) => vault.verifyPassword(password),
     changePassword: (current, next) => vault.changePassword(current, next),
     rotateKey: (password) => vault.rotateUserKey(password),

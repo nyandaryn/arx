@@ -6,6 +6,7 @@ export type View =
   | 'logins'
   | 'notes'
   | 'ssh'
+  | 'servers'
   | 'codes'
   | 'passkeys'
   | 'trash'
@@ -29,6 +30,7 @@ const VIEWS = new Set<View>([
   'logins',
   'notes',
   'ssh',
+  'servers',
   'codes',
   'passkeys',
   'trash',

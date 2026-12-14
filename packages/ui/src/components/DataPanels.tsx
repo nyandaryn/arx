@@ -2,11 +2,12 @@ import {
   CsvImportError,
   type CsvImportPreview,
   detectArxExport,
+  type ExportedItem,
   exportChromeCsv,
   exportEncryptedJson,
   exportPlainJson,
   previewCsvImport,
-  readArxExport,
+  readArxExportEntries,
   type VaultItem,
 } from '@arx/core';
 import { CheckCircle2, Download, FileUp, Upload } from 'lucide-react';
@@ -25,8 +26,13 @@ const FORMAT_NAMES: Record<CsvImportPreview['format'], string> = {
 
 type Pending =
   | { kind: 'csv'; preview: CsvImportPreview; fileName: string }
-  | { kind: 'arx'; items: VaultItem[]; fileName: string }
+  | { kind: 'arx'; items: VaultItem[]; sourceIds: string[]; fileName: string }
   | { kind: 'arx-locked'; text: string; fileName: string };
+
+/** The items of an Arx export and, in the same order, the ids they had in the file. */
+function split(entries: ExportedItem[]): { items: VaultItem[]; sourceIds: string[] } {
+  return { items: entries.map((e) => e.item), sourceIds: entries.map((e) => e.id) };
+}
 
 export function ImportPanel() {
   const vault = useVault();
@@ -51,7 +57,7 @@ export function ImportPanel() {
       const arx = detectArxExport(text);
       if (arx === 'arx-encrypted') setPending({ kind: 'arx-locked', text, fileName: file.name });
       else if (arx === 'arx-json')
-        setPending({ kind: 'arx', items: await readArxExport(text), fileName: file.name });
+        setPending({ kind: 'arx', ...split(await readArxExportEntries(text)), fileName: file.name });
       else
         setPending({ kind: 'csv', preview: previewCsvImport(text, snapshot.entries), fileName: file.name });
     } catch (e) {
@@ -65,7 +71,7 @@ export function ImportPanel() {
     if (pending?.kind !== 'arx-locked') return;
     setPending({
       kind: 'arx',
-      items: await readArxExport(pending.text, exportPassword),
+      ...split(await readArxExportEntries(pending.text, exportPassword)),
       fileName: pending.fileName,
     });
   });
@@ -73,7 +79,7 @@ export function ImportPanel() {
   const items =
     pending?.kind === 'csv' ? pending.preview.items : pending?.kind === 'arx' ? pending.items : [];
   const doImport = useAction(async () => {
-    const n = await vault.importItems(items);
+    const n = await vault.importItems(items, pending?.kind === 'arx' ? pending.sourceIds : undefined);
     setDone(n);
     setPending(null);
   });
@@ -244,10 +250,18 @@ export function ExportPanel() {
             [
               'encrypted',
               'Arx, зашифрованный (.json)',
-              'Резервная копия под отдельным паролем. Включает passkeys, 2FA и SSH-ключи.',
+              'Резервная копия под отдельным паролем. Включает passkeys, 2FA, SSH-ключи и серверы.',
             ],
-            ['json', 'Arx, открытый (.json)', 'Всё содержимое без шифрования, включая ключи passkeys и SSH.'],
-            ['csv', 'CSV в формате Chrome', 'Только логины и пароли — для переноса в другой менеджер.'],
+            [
+              'json',
+              'Arx, открытый (.json)',
+              'Всё содержимое без шифрования, включая ключи passkeys и SSH и пароли серверов.',
+            ],
+            [
+              'csv',
+              'CSV в формате Chrome',
+              'Только логины и пароли — для переноса в другой менеджер. Серверы, SSH-ключи и заметки не входят.',
+            ],
           ] as const
         ).map(([value, title, hint]) => (
           <label key={value} className="row" style={{ alignItems: 'flex-start' }}>

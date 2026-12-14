@@ -3,14 +3,21 @@ import {
   type EditableItem,
   isLogin,
   type LoginItem,
+  linkedSshKey,
   parseWebUrl,
+  type ServerItem,
   type SshKeyItem,
+  serverLabel,
+  serversUsingKey,
+  sshCommand,
   sshKeyFileName,
   sshKeyLabel,
   type VaultEntry,
 } from '@arx/core';
 import {
+  AlertTriangle,
   ArrowLeft,
+  ChevronRight,
   Download,
   ExternalLink,
   Eye,
@@ -19,6 +26,8 @@ import {
   KeyRound,
   Pencil,
   RotateCcw,
+  Server,
+  SquareTerminal,
   Star,
   Trash2,
 } from 'lucide-react';
@@ -39,6 +48,7 @@ const TYPE_NAMES: Record<EditableItem['type'], string> = {
   login: 'Логин',
   note: 'Заметка',
   ssh: 'SSH-ключ',
+  server: 'Сервер',
 };
 
 function SecretValue({ value }: { value: string }) {
@@ -64,6 +74,8 @@ export function ItemDetail(props: {
   onEdit: () => void;
   onBack?: () => void;
   onDeleted?: () => void;
+  /** Opens another item this one refers to: a server's SSH key, the servers that use a key. */
+  onOpen?: (id: string) => void;
 }) {
   const { entry } = props;
   const vault = useVault();
@@ -75,6 +87,7 @@ export function ItemDetail(props: {
   const item = entry.item;
   if (item.type === 'folder') return null;
   const login = isLogin(entry) ? (entry.item as LoginItem) : null;
+  const history = item.type === 'login' || item.type === 'server' ? item.passwordHistory : [];
   const folder = item.folderId ? snapshot.entries.find((e) => e.id === item.folderId) : undefined;
 
   const run = async (fn: () => Promise<unknown>, done?: string) => {
@@ -170,6 +183,12 @@ export function ItemDetail(props: {
       )}
 
       {item.type === 'ssh' && <SshKeySection ssh={item.ssh} />}
+      {item.type === 'ssh' && <KeyServersSection keyId={entry.id} onOpen={props.onOpen} />}
+
+      {item.type === 'server' && <ServerSection server={item.server} />}
+      {item.type === 'server' && item.server.sshKeyId && (
+        <ServerKeySection sshKeyId={item.server.sshKeyId} onOpen={props.onOpen} />
+      )}
 
       {login && login.login.passkeys.length > 0 && (
         <div className="section">
@@ -252,14 +271,14 @@ export function ItemDetail(props: {
         </div>
       )}
 
-      {login && login.passwordHistory.length > 0 && (
+      {history.length > 0 && (
         <div className="section">
           <button type="button" className="kv row" onClick={() => setShowHistory((s) => !s)}>
             <History size={16} className="faint" />
-            <span className="grow">История паролей ({login.passwordHistory.length})</span>
+            <span className="grow">История паролей ({history.length})</span>
           </button>
           {showHistory &&
-            login.passwordHistory.map((h, i) => (
+            history.map((h, i) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: history entries may repeat
               <div className="kv" key={i}>
                 <div className="kv-body">
@@ -399,6 +418,145 @@ function SshKeySection({ ssh }: { ssh: SshKeyItem['ssh'] }) {
           <HiddenField name="Парольная фраза" value={ssh.passphrase} />
         </div>
       )}
+    </div>
+  );
+}
+
+function ServerSection({ server }: { server: ServerItem['server'] }) {
+  const command = sshCommand(server);
+  if (!server.host && !server.username && !server.password) return null;
+  return (
+    <div className="section">
+      {server.host && (
+        <div className="kv">
+          <div className="kv-body">
+            <div className="kv-label">Адрес{server.port === 22 ? '' : ` · порт ${server.port}`}</div>
+            <div className="kv-value">{server.host}</div>
+          </div>
+          <div className="kv-actions">
+            <CopyButton value={server.host} what="Адрес" sensitive={false} />
+          </div>
+        </div>
+      )}
+      {server.username && (
+        <div className="kv">
+          <div className="kv-body">
+            <div className="kv-label">Пользователь</div>
+            <div className="kv-value">{server.username}</div>
+          </div>
+          <div className="kv-actions">
+            <CopyButton value={server.username} what="Пользователь" sensitive={false} />
+          </div>
+        </div>
+      )}
+      {server.password && (
+        <div className="kv">
+          <SecretValue value={server.password} />
+        </div>
+      )}
+      {command && (
+        <div className="kv">
+          <div className="kv-body">
+            <div className="kv-label">Команда</div>
+            <div className="kv-value key-text">{command}</div>
+          </div>
+          <div className="kv-actions">
+            <CopyButton value={command} what="Команда" sensitive={false} />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The SSH key a server is linked to. The link is an id: the key may be in the trash, or gone. */
+function ServerKeySection({ sshKeyId, onOpen }: { sshKeyId: string; onOpen?: (id: string) => void }) {
+  const snapshot = useSnapshot();
+  const link = linkedSshKey(snapshot.entries, sshKeyId);
+  if (link.state === 'none') return null;
+  if (link.state === 'missing') {
+    return (
+      <div className="section">
+        <div className="section-title">SSH-ключ</div>
+        <div className="kv">
+          <AlertTriangle size={18} className="danger-text" />
+          <div className="kv-body">
+            <div className="kv-value">Ключ не найден</div>
+            <div className="kv-label">
+              Привязанный SSH-ключ удалён из хранилища. Выберите другой ключ в «Изменить».
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+  const { item } = link.entry;
+  const body = (
+    <>
+      {link.state === 'trashed' ? (
+        <AlertTriangle size={18} className="danger-text" />
+      ) : (
+        <SquareTerminal size={18} className="faint" />
+      )}
+      <span className="kv-body">
+        <div className="kv-value">{item.name || 'Без названия'}</div>
+        <div className="kv-label key-text">
+          {link.state === 'trashed' ? 'Ключ в корзине · ' : ''}
+          {item.ssh.fingerprint || 'без отпечатка'}
+        </div>
+      </span>
+    </>
+  );
+  return (
+    <div className="section">
+      <div className="section-title">SSH-ключ</div>
+      {onOpen ? (
+        <button type="button" className="kv row" title="Открыть ключ" onClick={() => onOpen(link.entry.id)}>
+          {body}
+          <ChevronRight size={16} className="faint" />
+        </button>
+      ) : (
+        <div className="kv">{body}</div>
+      )}
+    </div>
+  );
+}
+
+/** On an SSH key: the servers that log in with it. */
+function KeyServersSection({ keyId, onOpen }: { keyId: string; onOpen?: (id: string) => void }) {
+  const snapshot = useSnapshot();
+  const servers = serversUsingKey(snapshot.entries, keyId);
+  if (servers.length === 0) return null;
+  return (
+    <div className="section">
+      <div className="section-title">Серверы с этим ключом</div>
+      {servers.map((s) => {
+        const body = (
+          <>
+            <Server size={18} className="faint" />
+            <span className="kv-body">
+              <div className="kv-value">{s.item.name || 'Без названия'}</div>
+              <div className="kv-label">{serverLabel(s.item.server)}</div>
+            </span>
+          </>
+        );
+        return onOpen ? (
+          <button
+            type="button"
+            className="kv row"
+            key={s.id}
+            title="Открыть сервер"
+            onClick={() => onOpen(s.id)}
+          >
+            {body}
+            <ChevronRight size={16} className="faint" />
+          </button>
+        ) : (
+          <div className="kv" key={s.id}>
+            {body}
+          </div>
+        );
+      })}
     </div>
   );
 }

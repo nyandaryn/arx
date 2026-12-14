@@ -93,6 +93,24 @@ export const SshKeyItem = z.looseObject({
 });
 export type SshKeyItem = z.infer<typeof SshKeyItem>;
 
+export const ServerItem = z.looseObject({
+  type: z.literal('server'),
+  ...common,
+  server: z.looseObject({
+    /** Hostname or IP address. */
+    host: z.string().max(253).default(''),
+    port: z.number().int().min(1).max(65535).default(22),
+    /** The account on the server. */
+    username: z.string().default(''),
+    /** That account's password: what `sudo` asks for. */
+    password: z.string().default(''),
+    /** Id of an SSH key item (type 'ssh') used to log in to this server; null when none is linked. */
+    sshKeyId: z.string().nullable().default(null),
+  }),
+  passwordHistory: z.array(PasswordHistoryEntry).default([]),
+});
+export type ServerItem = z.infer<typeof ServerItem>;
+
 export const FolderItem = z.looseObject({
   type: z.literal('folder'),
   name: z.string().max(1000),
@@ -101,11 +119,17 @@ export const FolderItem = z.looseObject({
 });
 export type FolderItem = z.infer<typeof FolderItem>;
 
-export const VaultItem = z.discriminatedUnion('type', [LoginItem, NoteItem, SshKeyItem, FolderItem]);
+export const VaultItem = z.discriminatedUnion('type', [
+  LoginItem,
+  NoteItem,
+  SshKeyItem,
+  ServerItem,
+  FolderItem,
+]);
 export type VaultItem = z.infer<typeof VaultItem>;
 export type ItemType = VaultItem['type'];
 /** Everything the item editor works on: folders have their own dialog. */
-export type EditableItem = LoginItem | NoteItem | SshKeyItem;
+export type EditableItem = LoginItem | NoteItem | SshKeyItem | ServerItem;
 
 /** A decrypted item together with its server identity. */
 export interface VaultEntry<T extends VaultItem = VaultItem> {
@@ -120,6 +144,10 @@ export function isLogin(entry: VaultEntry): entry is VaultEntry<LoginItem> {
 
 export function isSshKey(entry: VaultEntry): entry is VaultEntry<SshKeyItem> {
   return entry.item.type === 'ssh';
+}
+
+export function isServer(entry: VaultEntry): entry is VaultEntry<ServerItem> {
+  return entry.item.type === 'server';
 }
 
 export function isFolder(entry: VaultEntry): entry is VaultEntry<FolderItem> {
@@ -167,17 +195,68 @@ export function newSshKey(
   });
 }
 
+export function newServer(
+  fields: Partial<Omit<ServerItem, 'type' | 'server'>> & { server?: Partial<ServerItem['server']> },
+): ServerItem {
+  const now = nowIso();
+  const { server, ...rest } = fields;
+  return ServerItem.parse({
+    type: 'server',
+    name: '',
+    createdAt: now,
+    updatedAt: now,
+    ...rest,
+    server: { ...server },
+  });
+}
+
 export function newFolder(name: string): FolderItem {
   const now = nowIso();
   return FolderItem.parse({ type: 'folder', name, createdAt: now, updatedAt: now });
 }
 
 /**
- * Records the old password in the history when it changes. Keeps the last 10.
+ * Items refer to each other by id: an item to its folder, a server to its SSH key. Items brought in from a
+ * file get new ids, so the links among them move to the new ids (`oldIds` and `newIds` go in the order of
+ * `items`). A link to an id that is not among `oldIds` stays as it is.
  */
-export function withPasswordChange(before: LoginItem | null, after: LoginItem): LoginItem {
-  const old = before?.login.password ?? '';
-  if (!old || old === after.login.password) return after;
+export function relinkItems(
+  items: readonly VaultItem[],
+  oldIds: readonly string[],
+  newIds: readonly string[],
+): VaultItem[] {
+  const moved = new Map<string, string>();
+  for (const [i, id] of oldIds.entries()) {
+    const next = newIds[i];
+    if (next) moved.set(id, next);
+  }
+  const follow = (id: string | null) => (id === null ? null : (moved.get(id) ?? id));
+  return items.map((item): VaultItem => {
+    if (item.type === 'folder') return item;
+    if (item.type !== 'server') return { ...item, folderId: follow(item.folderId) };
+    return {
+      ...item,
+      folderId: follow(item.folderId),
+      server: { ...item.server, sshKeyId: follow(item.server.sshKeyId) },
+    };
+  });
+}
+
+/** The password an item keeps a history of. */
+function trackedPassword(item: LoginItem | ServerItem): string {
+  return item.type === 'login' ? item.login.password : item.server.password;
+}
+
+/**
+ * Records the old password (a login's, or a server account's) in the history when it changes. Keeps the
+ * last 10.
+ */
+export function withPasswordChange<T extends LoginItem | ServerItem>(
+  before: LoginItem | ServerItem | null,
+  after: T,
+): T {
+  const old = before && before.type === after.type ? trackedPassword(before) : '';
+  if (!old || old === trackedPassword(after)) return after;
   const history = [{ password: old, changedAt: nowIso() }, ...after.passwordHistory].slice(0, 10);
   return { ...after, passwordHistory: history };
 }

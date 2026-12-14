@@ -3,13 +3,14 @@ import {
   isLogin,
   type LoginItem,
   parseTotp,
+  serverLabel,
   type TotpConfig,
   totpCode,
   totpCounter,
   totpRemaining,
   type VaultEntry,
 } from '@arx/core';
-import { Copy, KeyRound, ShieldCheck, SquareTerminal, Star, StickyNote } from 'lucide-react';
+import { Copy, KeyRound, Server, ShieldCheck, SquareTerminal, Star, StickyNote } from 'lucide-react';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { useNow } from '../context.tsx';
 import { IconButton, useCopy } from './primitives.tsx';
@@ -27,6 +28,7 @@ export function itemSubtitle(entry: VaultEntry): string {
   }
   if (entry.item.type === 'note') return entry.item.notes.split('\n')[0]?.slice(0, 80) ?? '';
   if (entry.item.type === 'ssh') return entry.item.ssh.fingerprint;
+  if (entry.item.type === 'server') return serverLabel(entry.item.server);
   return '';
 }
 
@@ -43,6 +45,13 @@ export function ItemAvatar({ entry, size }: { entry: VaultEntry; size?: 'sm' | '
     return (
       <span className={`${cls} note`}>
         <SquareTerminal size={size === 'lg' ? 22 : 16} />
+      </span>
+    );
+  }
+  if (entry.item.type === 'server') {
+    return (
+      <span className={`${cls} note`}>
+        <Server size={size === 'lg' ? 22 : 16} />
       </span>
     );
   }

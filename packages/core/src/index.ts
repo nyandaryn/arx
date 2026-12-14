@@ -13,5 +13,6 @@ export * from './ssh.ts';
 export * from './totp.ts';
 export * from './vault/items.ts';
 export * from './vault/search.ts';
+export * from './vault/servers.ts';
 export * from './webauthn/authenticator.ts';
 export * from './webauthn/cbor.ts';

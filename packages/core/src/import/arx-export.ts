@@ -1,10 +1,12 @@
 /**
  * Vault export and its re-import.
  *
- * - `arx-json`: plaintext JSON of every item, passkey private keys included. For moving between servers.
+ * - `arx-json`: plaintext JSON of every item (logins, notes, SSH keys, servers, folders), passkey private
+ *   keys included. For moving between servers.
  * - `arx-encrypted`: the same document encrypted under a password chosen at export time (Argon2id +
  *   AES-256-GCM, independent of the account keys), safe to keep as a backup file.
- * - CSV in Chrome's format, logins only, for moving to another password manager.
+ * - CSV in Chrome's format, logins only, for moving to another password manager. Servers are left out:
+ *   the format is a browser's list of site passwords and has no place for a host, a port or a key.
  */
 import { DEFAULT_KDF, KdfParams } from '@arx/shared';
 import { z } from 'zod';
@@ -98,8 +100,17 @@ export function detectArxExport(text: string): 'arx-json' | 'arx-encrypted' | nu
   }
 }
 
-/** Items of an Arx export (ids are not kept: the import creates new items). */
-export async function readArxExport(text: string, password?: string): Promise<VaultItem[]> {
+/** An item of an export with the id it had there: other items of the file may refer to it. */
+export interface ExportedItem {
+  id: string;
+  item: VaultItem;
+}
+
+/**
+ * Items of an Arx export with their ids in the file. The import creates new items under new ids;
+ * `Vault.importItems` takes the old ones to keep the links between the items (folders, servers' SSH keys).
+ */
+export async function readArxExportEntries(text: string, password?: string): Promise<ExportedItem[]> {
   const json: unknown = JSON.parse(text);
   const encrypted = EncryptedExport.safeParse(json);
   if (encrypted.success) {
@@ -111,7 +122,12 @@ export async function readArxExport(text: string, password?: string): Promise<Va
     } catch {
       throw new ExportPasswordError();
     }
-    return PlainExport.parse(inner).items.map((i) => i.item);
+    return PlainExport.parse(inner).items;
   }
-  return PlainExport.parse(json).items.map((i) => i.item);
+  return PlainExport.parse(json).items;
+}
+
+/** Items of an Arx export, without their ids. */
+export async function readArxExport(text: string, password?: string): Promise<VaultItem[]> {
+  return (await readArxExportEntries(text, password)).map((i) => i.item);
 }

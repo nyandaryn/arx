@@ -334,6 +334,96 @@ test('only the service worker can write the clipboard', async () => {
   await page.close();
 }, 30_000);
 
+test('a server item in the popup: listed with its address, its password copied, never offered to a page', async () => {
+  const vault = await popup();
+  const pageUrl = `http://localhost:${site.port}/login`;
+  // Saved through the worker, as the popup's editor does. Its host is the demo site's own.
+  const made = await vault.evaluate(async () => {
+    const rpc = (method: string, ...args: unknown[]) =>
+      chrome.runtime.sendMessage({ type: 'rpc', method, args });
+    const now = new Date().toISOString();
+    const common = { createdAt: now, updatedAt: now };
+    const key = await rpc('save', {
+      type: 'ssh',
+      name: 'Ключ демо',
+      ...common,
+      ssh: { privateKey: 'k', fingerprint: 'SHA256:demo' },
+    });
+    const server = await rpc('save', {
+      type: 'server',
+      name: 'Демо-сервер',
+      ...common,
+      server: {
+        host: 'localhost',
+        port: 2222,
+        username: 'ops',
+        password: 'server-sudo-pass',
+        sshKeyId: key.value.id,
+      },
+    });
+    return { ok: key.ok && server.ok, serverId: server.value.id as string };
+  });
+  expect(made.ok).toBe(true);
+
+  await vault.getByRole('button', { name: 'Все' }).click();
+  const row = vault.locator('.row', { hasText: 'Демо-сервер' });
+  expect(await row.locator('.row-sub').textContent()).toBe('ops@localhost:2222');
+  expect(await row.locator('.avatar svg').count()).toBe(1);
+  await shot(vault, 'ext-12-server-in-list');
+
+  // Found by host and by user name.
+  await vault.getByLabel('Поиск').fill('ops');
+  expect(await vault.locator('.row').count()).toBe(1);
+  await vault.getByLabel('Поиск').fill('localhost:');
+  await vault.getByText('Ничего не найдено').waitFor();
+  await vault.getByLabel('Поиск').fill('localh');
+  await row.waitFor();
+
+  // Copying goes through the worker, like a login's password.
+  await row.getByRole('button', { name: 'Копировать: пароль' }).click();
+  await vault.getByText('Пароль: скопировано').waitFor();
+  const reader = track(await context.newPage());
+  await context.grantPermissions(['clipboard-read'], { origin: `http://localhost:${site.port}` });
+  await reader.goto(pageUrl);
+  await reader.bringToFront();
+  expect(await until(() => reader.evaluate(() => navigator.clipboard.readText()))).toBe('server-sudo-pass');
+
+  // The page it "matches" by host gets logins only: a server is not offered and cannot be filled in.
+  await vault.bringToFront();
+  const offered = await vault.evaluate(
+    async ({ url, serverId }) => {
+      const rpc = (method: string, ...args: unknown[]) =>
+        chrome.runtime.sendMessage({ type: 'rpc', method, args });
+      const [tab] = await chrome.tabs.query({ url });
+      const matches = await rpc('tabMatches', url);
+      const fill = await rpc('fill', tab?.id, serverId);
+      return {
+        matches: matches.value as string[],
+        filled: fill.ok as boolean,
+        error: fill.error?.message as string,
+      };
+    },
+    { url: pageUrl, serverId: made.serverId },
+  );
+  expect(offered.matches.length).toBeGreaterThan(0);
+  expect(offered.matches).not.toContain(made.serverId);
+  expect(offered).toMatchObject({ filled: false, error: 'no such login' });
+  expect(await reader.locator('#password').inputValue()).toBe('');
+  await reader.close();
+
+  // The card: the command, the linked key, and no "fill" button.
+  await row.click();
+  expect(await vault.locator('.kv', { hasText: 'Команда' }).locator('.kv-value').textContent()).toBe(
+    'ssh -p 2222 ops@localhost',
+  );
+  expect(await vault.getByRole('button', { name: /^Заполнить/ }).count()).toBe(0);
+  await shot(vault, 'ext-13-server-detail');
+  await vault.getByTitle('Открыть ключ').click();
+  await vault.getByTitle('Открыть сервер').click();
+  await vault.locator('.kv', { hasText: 'Команда' }).waitFor();
+  await vault.close();
+}, 60_000);
+
 test('a sibling subdomain is another site: its password is saved, not updated', async () => {
   const signIn = async (host: string, password: string) => {
     const page = track(await context.newPage());

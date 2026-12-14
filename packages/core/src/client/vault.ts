@@ -48,7 +48,7 @@ import {
 import { toHex, utf8Encode } from '../crypto/bytes.ts';
 import { assertKdfStrength } from '../crypto/kdf.ts';
 import { SymmetricKey } from '../crypto/symmetric.ts';
-import { nowIso, type VaultEntry, VaultItem } from '../vault/items.ts';
+import { nowIso, relinkItems, type VaultEntry, VaultItem } from '../vault/items.ts';
 import { ApiClient, ApiError, NetworkError } from './api.ts';
 
 export type VaultStatus = 'logged-out' | 'locked' | 'unlocked';
@@ -950,17 +950,27 @@ export class Vault {
     await this.save({ ...entry.item, trashedAt: null }, id);
   }
 
-  /** Creates many items at once (import). Returns how many were stored. */
-  async importItems(items: VaultItem[], onProgress?: (done: number) => void): Promise<number> {
+  /**
+   * Creates many items at once (import). Returns how many were stored. `sourceIds` are the ids the items had
+   * where they came from, in the same order: links between the items (folder, a server's SSH key) follow
+   * them to the new ids.
+   */
+  async importItems(
+    items: VaultItem[],
+    onProgress?: (done: number) => void,
+    sourceIds?: readonly string[],
+  ): Promise<number> {
     const key = this.requireKey();
     return this.queue.run(async () => {
       const session = this.requireSession();
+      const ids = items.map(() => crypto.randomUUID());
+      const linked = sourceIds ? relinkItems(items, sourceIds, ids) : items;
       let done = 0;
       for (let i = 0; i < items.length; i += LIMITS.itemsPerBatch / 2) {
-        const chunk = items.slice(i, i + LIMITS.itemsPerBatch / 2);
+        const chunk = linked.slice(i, i + LIMITS.itemsPerBatch / 2);
         const payload = await Promise.all(
-          chunk.map(async (item) => {
-            const id = crypto.randomUUID();
+          chunk.map(async (item, j) => {
+            const id = ids[i + j] ?? crypto.randomUUID();
             const value = VaultItem.parse(item);
             return { id, data: await key.encryptJson(value, itemAad(session.account.id, id)) };
           }),
