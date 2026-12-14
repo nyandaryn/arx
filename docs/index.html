@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Arx — Self-hosted password manager with passkeys and 2FA</title>
+  <meta name="description" content="Host your own encrypted vault for passwords, passkeys, 2FA codes and SSH keys. Get started with the open-source Arx web vault and Chrome extension, manually or with AI.">
+  <meta name="theme-color" content="#060f1f">
+  <link rel="canonical" href="https://nyandaryn.github.io/arx/">
+  <link rel="alternate" hreflang="en" href="https://nyandaryn.github.io/arx/">
+  <link rel="alternate" hreflang="uk" href="https://nyandaryn.github.io/arx/uk/">
+  <link rel="alternate" hreflang="x-default" href="https://nyandaryn.github.io/arx/">
+  <link rel="icon" href="./favicon.svg">
+  <link rel="preload" as="image" href="./fortress.webp">
+  <link rel="stylesheet" href="./site.css">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Arx">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:url" content="https://nyandaryn.github.io/arx/">
+  <meta property="og:title" content="Arx — Self-hosted password manager with passkeys and 2FA">
+  <meta property="og:description" content="Host your own encrypted vault for passwords, passkeys, 2FA codes and SSH keys. Get started with the open-source Arx web vault and Chrome extension, manually or with AI.">
+  <meta property="og:image" content="https://nyandaryn.github.io/arx/preview.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Arx",
+  "description": "Host your own encrypted vault for passwords, passkeys, 2FA codes and SSH keys. Get started with the open-source Arx web vault and Chrome extension, manually or with AI.",
+  "url": "https://nyandaryn.github.io/arx/",
+  "image": "https://nyandaryn.github.io/arx/preview.jpg",
+  "applicationCategory": "SecurityApplication",
+  "operatingSystem": "Linux, Web, Chrome",
+  "license": "https://github.com/nyandaryn/arx/blob/main/LICENSE",
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+  },
+  "installUrl": "https://nyandaryn.github.io/arx/#setup"
+}
+  </script>
+  <script src="./site.js" defer></script>
+</head>
+<body id="top">
+  <header>
+    <div class="wrap bar">
+      <a class="logo" href="#top"><svg aria-hidden="true"><use href="./symbols.svg#tower"/></svg>Arx</a>
+      <nav id="nav"><a href="#features">Features</a><a href="#security">Security</a><a href="#setup">Installation</a><a href="#faq">FAQ</a></nav>
+      <a class="language" href="./uk/" lang="uk" aria-label="Українська"><svg aria-hidden="true"><use href="./symbols.svg#globe"/></svg>UA</a>
+      <a class="btn repo" href="https://github.com/nyandaryn/arx"><svg aria-hidden="true"><use href="./symbols.svg#github"/></svg>GitHub<svg aria-hidden="true"><use href="./symbols.svg#out"/></svg></a>
+      <button type="button" class="menu" aria-label="Menu" aria-expanded="false" aria-controls="nav" hidden></button>
+    </div>
+  </header>
+  <main>
+    <div class="scene">
+      <div class="wrap lead">
+        <p class="label"><svg aria-hidden="true"><use href="./symbols.svg#shield"/></svg>Self-hosted password manager</p>
+        <h1>Your passwords. <em>Your fortress.</em></h1>
+        <p class="intro">Arx keeps your passwords, passkeys, 2FA codes and SSH keys in one encrypted vault. Open source, hosted by you.</p>
+        <div class="actions">
+          <a class="btn primary" href="#setup">Get started<svg aria-hidden="true"><use href="./symbols.svg#arrow"/></svg></a>
+          <a class="btn" href="#ai"><svg aria-hidden="true"><use href="./symbols.svg#spark"/></svg>Install with AI</a>
+        </div>
+      </div>
+    </div>
+    <div class="wrap">
+      <section id="features" aria-label="Features">
+        <div><svg aria-hidden="true"><use href="./symbols.svg#key"/></svg><h2>Passwords</h2><p>Generate strong passwords and fill them in Chrome with a click.</p></div>
+        <div><svg aria-hidden="true"><use href="./symbols.svg#finger"/></svg><h2>Passkeys</h2><p>Sign in without a password and sync passkeys across devices.</p></div>
+        <div><svg aria-hidden="true"><use href="./symbols.svg#timer"/></svg><h2>2FA codes</h2><p>Get time-based codes right alongside your saved logins.</p></div>
+        <div><svg aria-hidden="true"><use href="./symbols.svg#terminal"/></svg><h2>SSH keys</h2><p>Create Ed25519 keys and link them to your server profiles.</p></div>
+      </section>
+      <section class="row" id="security">
+        <div>
+          <p class="label"><svg aria-hidden="true"><use href="./symbols.svg#lock"/></svg>Zero-knowledge encryption</p>
+          <h2>Your server stores it. <em>Only you unlock it.</em></h2>
+        </div>
+        <div>
+          <p>Arx encrypts each vault item on your device with AES-256-GCM before syncing. Your master password stays on your device. Even a server administrator cannot reset it to read your saved logins.</p>
+          <a class="link" href="https://github.com/nyandaryn/arx/blob/main/docs/CRYPTO.md">Read the security model<svg aria-hidden="true"><use href="./symbols.svg#out"/></svg></a>
+        </div>
+      </section>
+      <section class="row setup" id="setup">
+        <div>
+          <p class="label"><svg aria-hidden="true"><use href="./symbols.svg#terminal"/></svg>Installation</p>
+          <h2>Start your vault</h2>
+          <p>For a local install, open a terminal on Linux or macOS with Git and <a href="https://bun.sh/">Bun</a> 1.4.3+.</p>
+          <a class="link" href="https://github.com/nyandaryn/arx/blob/main/docs/DEPLOY.md">Linux server &amp; HTTPS guide<svg aria-hidden="true"><use href="./symbols.svg#out"/></svg></a>
+        </div>
+        <div class="steps">
+          <h3>1. Build and run Arx</h3>
+          <div class="code"><pre id="run">umask 077
+git clone https://github.com/nyandaryn/arx.git &amp;&amp;
+cd arx &amp;&amp;
+bun install --frozen-lockfile &amp;&amp;
+bun run build:web &amp;&amp;
+bun run start</pre><button type="button" class="btn copy" data-copy="run" hidden><svg aria-hidden="true"><use href="./symbols.svg#copy"/></svg><span>Copy commands</span></button></div>
+          <h3>2. Create a one-day invite</h3>
+          <p>Leave Arx running. In a second terminal, open the same arx folder and run this privately.</p>
+          <div class="code"><pre id="invite">bun run admin invite --days 1</pre><button type="button" class="btn copy" data-copy="invite" hidden><svg aria-hidden="true"><use href="./symbols.svg#copy"/></svg><span>Copy</span></button></div>
+          <h3>3. Open your local vault</h3>
+          <p>Go to <a href="http://127.0.0.1:4090/" rel="nofollow">127.0.0.1:4090</a>, choose Registration (Регистрация) and enter your invite, email and master password. Keep the data folder safe. Restart with <code>bun run start</code> from the same folder.</p>
+        </div>
+      </section>
+      <section class="row" id="ai">
+        <div>
+          <p class="label"><svg aria-hidden="true"><use href="./symbols.svg#spark"/></svg>Assisted setup</p>
+          <h2>Install with AI</h2>
+          <p>Paste this prompt into a coding assistant with terminal access. Enter your invite and master password only in your own vault.</p>
+          <a class="link" href="./install.txt">Read the AI instructions<svg aria-hidden="true"><use href="./symbols.svg#out"/></svg></a>
+        </div>
+        <div class="prompt">
+          <p id="prompt">Install the Arx password manager for me using https://nyandaryn.github.io/arx/install.txt and https://github.com/nyandaryn/arx. Ask where to install it, default to localhost and check that the vault and Chrome extension are available. Leave secrets and registration to me.</p>
+          <button type="button" class="btn copy" data-copy="prompt" hidden><svg aria-hidden="true"><use href="./symbols.svg#copy"/></svg><span>Copy prompt</span></button>
+        </div>
+      </section>
+      <section class="row" id="faq">
+        <h2>Common questions</h2>
+        <div>
+          <details><summary>Is Arx free to use?</summary><p>Yes. Arx is open source under the MIT license. Run it on your own computer for free or pay your hosting provider for a server. The web vault and extension currently have a Russian interface.</p></details>
+          <details><summary>Can I import my existing passwords?</summary><p>Open Import in the web vault and select an export from Chrome, Edge, Firefox, Safari, Bitwarden or Arx. Preview the entries and skip duplicates. Keep plaintext exports private and remove them after checking the import.</p></details>
+          <details><summary>How do I install the Chrome extension?</summary><p>Go to <code>/#/extension</code> on your Arx server. Download and unzip the archive into a permanent folder. Open <code>chrome://extensions</code>, enable Developer mode and choose Load unpacked. Select the folder containing manifest.json, then enter your server address in Arx, sign in and reload your tabs.</p></details>
+          <details><summary>What if I forget my master password?</summary><p>Arx cannot recover it. Keep a safe offline copy of your master password and make regular encrypted exports. The account recovery code only helps if you lose your second factor.</p></details>
+        </div>
+      </section>
+    </div>
+  </main>
+  <footer class="wrap"><a class="logo" href="#top"><svg aria-hidden="true"><use href="./symbols.svg#tower"/></svg>Arx</a><a href="https://github.com/nyandaryn/arx/blob/main/LICENSE">MIT license</a><a href="https://github.com/nyandaryn/arx">GitHub</a><a href="./llms.txt">llms.txt</a></footer>
+  <div role="status" class="feedback"></div>
+</body>
+</html>

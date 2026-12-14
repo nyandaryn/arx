@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Arx — Менеджер паролів і ключів доступу на власному сервері</title>
+  <meta name="description" content="Зберігайте паролі, ключі доступу, коди 2FA та SSH-ключі у власному зашифрованому сховищі Arx. Встановіть вебзастосунок і розширення Chrome вручну або за допомогою ШІ.">
+  <meta name="theme-color" content="#060f1f">
+  <link rel="canonical" href="https://nyandaryn.github.io/arx/uk/">
+  <link rel="alternate" hreflang="en" href="https://nyandaryn.github.io/arx/">
+  <link rel="alternate" hreflang="uk" href="https://nyandaryn.github.io/arx/uk/">
+  <link rel="alternate" hreflang="x-default" href="https://nyandaryn.github.io/arx/">
+  <link rel="icon" href="../favicon.svg">
+  <link rel="preload" as="image" href="../fortress.webp">
+  <link rel="stylesheet" href="../site.css">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Arx">
+  <meta property="og:locale" content="uk_UA">
+  <meta property="og:url" content="https://nyandaryn.github.io/arx/uk/">
+  <meta property="og:title" content="Arx — Менеджер паролів і ключів доступу на власному сервері">
+  <meta property="og:description" content="Зберігайте паролі, ключі доступу, коди 2FA та SSH-ключі у власному зашифрованому сховищі Arx. Встановіть вебзастосунок і розширення Chrome вручну або за допомогою ШІ.">
+  <meta property="og:image" content="https://nyandaryn.github.io/arx/preview.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Arx",
+  "description": "Зберігайте паролі, ключі доступу, коди 2FA та SSH-ключі у власному зашифрованому сховищі Arx. Встановіть вебзастосунок і розширення Chrome вручну або за допомогою ШІ.",
+  "url": "https://nyandaryn.github.io/arx/uk/",
+  "image": "https://nyandaryn.github.io/arx/preview.jpg",
+  "applicationCategory": "SecurityApplication",
+  "operatingSystem": "Linux, Web, Chrome",
+  "license": "https://github.com/nyandaryn/arx/blob/main/LICENSE",
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+  },
+  "installUrl": "https://nyandaryn.github.io/arx/uk/#setup"
+}
+  </script>
+  <script src="../site.js" defer></script>
+</head>
+<body id="top">
+  <header>
+    <div class="wrap bar">
+      <a class="logo" href="#top"><svg aria-hidden="true"><use href="../symbols.svg#tower"/></svg>Arx</a>
+      <nav id="nav"><a href="#features">Можливості</a><a href="#security">Безпека</a><a href="#setup">Встановлення</a><a href="#faq">Питання</a></nav>
+      <a class="language" href="../" lang="en" aria-label="English"><svg aria-hidden="true"><use href="../symbols.svg#globe"/></svg>EN</a>
+      <a class="btn repo" href="https://github.com/nyandaryn/arx"><svg aria-hidden="true"><use href="../symbols.svg#github"/></svg>GitHub<svg aria-hidden="true"><use href="../symbols.svg#out"/></svg></a>
+      <button type="button" class="menu" aria-label="Меню" aria-expanded="false" aria-controls="nav" hidden></button>
+    </div>
+  </header>
+  <main>
+    <div class="scene">
+      <div class="wrap lead">
+        <p class="label"><svg aria-hidden="true"><use href="../symbols.svg#shield"/></svg>Менеджер паролів на вашому сервері</p>
+        <h1>Ваші паролі. <em>Ваша фортеця.</em></h1>
+        <p class="intro">Arx об’єднує паролі, ключі доступу, коди 2FA та SSH-ключі в одному зашифрованому сховищі. Відкритий код, ваш сервер.</p>
+        <div class="actions">
+          <a class="btn primary" href="#setup">Почати<svg aria-hidden="true"><use href="../symbols.svg#arrow"/></svg></a>
+          <a class="btn" href="#ai"><svg aria-hidden="true"><use href="../symbols.svg#spark"/></svg>Встановити з ШІ</a>
+        </div>
+      </div>
+    </div>
+    <div class="wrap">
+      <section id="features" aria-label="Можливості">
+        <div><svg aria-hidden="true"><use href="../symbols.svg#key"/></svg><h2>Паролі</h2><p>Створюйте надійні паролі та заповнюйте форми в Chrome одним кліком.</p></div>
+        <div><svg aria-hidden="true"><use href="../symbols.svg#finger"/></svg><h2>Ключі доступу</h2><p>Входьте без пароля та синхронізуйте ключі між пристроями.</p></div>
+        <div><svg aria-hidden="true"><use href="../symbols.svg#timer"/></svg><h2>Коди 2FA</h2><p>Переглядайте одноразові коди поруч зі збереженими логінами.</p></div>
+        <div><svg aria-hidden="true"><use href="../symbols.svg#terminal"/></svg><h2>SSH-ключі</h2><p>Створюйте ключі Ed25519 і прив’язуйте їх до профілів серверів.</p></div>
+      </section>
+      <section class="row" id="security">
+        <div>
+          <p class="label"><svg aria-hidden="true"><use href="../symbols.svg#lock"/></svg>Шифрування з нульовим розголошенням</p>
+          <h2>Сервер зберігає. <em>Відкриваєте ви.</em></h2>
+        </div>
+        <div>
+          <p>Arx шифрує кожен запис на вашому пристрої за допомогою AES-256-GCM ще до синхронізації. Майстер-пароль залишається на пристрої. Навіть адміністратор сервера не може скинути його, щоб прочитати ваші записи.</p>
+          <a class="link" href="https://github.com/nyandaryn/arx/blob/main/docs/CRYPTO.md">Як працює захист<svg aria-hidden="true"><use href="../symbols.svg#out"/></svg></a>
+        </div>
+      </section>
+      <section class="row setup" id="setup">
+        <div>
+          <p class="label"><svg aria-hidden="true"><use href="../symbols.svg#terminal"/></svg>Встановлення</p>
+          <h2>Запустіть сховище</h2>
+          <p>Для локального запуску відкрийте термінал у Linux або macOS з Git і <a href="https://bun.sh/">Bun</a> 1.4.3+.</p>
+          <a class="link" href="https://github.com/nyandaryn/arx/blob/main/docs/DEPLOY.md">Linux-сервер та HTTPS<svg aria-hidden="true"><use href="../symbols.svg#out"/></svg></a>
+        </div>
+        <div class="steps">
+          <h3>1. Зберіть і запустіть Arx</h3>
+          <div class="code"><pre id="run">umask 077
+git clone https://github.com/nyandaryn/arx.git &amp;&amp;
+cd arx &amp;&amp;
+bun install --frozen-lockfile &amp;&amp;
+bun run build:web &amp;&amp;
+bun run start</pre><button type="button" class="btn copy" data-copy="run" hidden><svg aria-hidden="true"><use href="../symbols.svg#copy"/></svg><span>Копіювати команди</span></button></div>
+          <h3>2. Створіть запрошення на добу</h3>
+          <p>Залиште Arx запущеним. В іншому терміналі відкрийте ту саму папку arx і виконайте команду приватно.</p>
+          <div class="code"><pre id="invite">bun run admin invite --days 1</pre><button type="button" class="btn copy" data-copy="invite" hidden><svg aria-hidden="true"><use href="../symbols.svg#copy"/></svg><span>Копіювати</span></button></div>
+          <h3>3. Відкрийте локальне сховище</h3>
+          <p>Перейдіть на <a href="http://127.0.0.1:4090/" rel="nofollow">127.0.0.1:4090</a> і натисніть «Регистрация». Введіть запрошення, пошту й майстер-пароль. Бережіть папку data. Для повторного запуску виконайте <code>bun run start</code> у тій самій папці.</p>
+        </div>
+      </section>
+      <section class="row" id="ai">
+        <div>
+          <p class="label"><svg aria-hidden="true"><use href="../symbols.svg#spark"/></svg>Допомога з налаштуванням</p>
+          <h2>Встановіть із ШІ</h2>
+          <p>Надішліть цей запит ШІ-асистенту з доступом до термінала. Вводьте запрошення та майстер-пароль лише у своєму сховищі.</p>
+          <a class="link" href="../install.txt">Інструкція для ШІ<svg aria-hidden="true"><use href="../symbols.svg#out"/></svg></a>
+        </div>
+        <div class="prompt">
+          <p id="prompt">Встанови мені менеджер паролів Arx за інструкцією https://nyandaryn.github.io/arx/install.txt з https://github.com/nyandaryn/arx. Уточни, де встановлювати, за замовчуванням запускай локально. Перевір сховище і доступність розширення Chrome. Реєстрацію та введення секретів залиш мені.</p>
+          <button type="button" class="btn copy" data-copy="prompt" hidden><svg aria-hidden="true"><use href="../symbols.svg#copy"/></svg><span>Копіювати запит</span></button>
+        </div>
+      </section>
+      <section class="row" id="faq">
+        <h2>Часті питання</h2>
+        <div>
+          <details><summary>Чи потрібно платити за Arx?</summary><p>Arx безкоштовний і має відкритий код за ліцензією MIT. Можна запустити його на своєму комп’ютері або орендувати сервер. Інтерфейс сховища й розширення наразі російською.</p></details>
+          <details><summary>Як перенести наявні паролі?</summary><p>Відкрийте імпорт у сховищі та виберіть файл із Chrome, Edge, Firefox, Safari, Bitwarden або Arx. Перегляньте записи й пропустіть дублікати. Захистіть незашифрований файл і видаліть його після перевірки імпорту.</p></details>
+          <details><summary>Як встановити розширення Chrome?</summary><p>Відкрийте <code>/#/extension</code> на своєму сервері Arx. Завантажте й розпакуйте архів у постійну папку. На <code>chrome://extensions</code> увімкніть режим розробника, натисніть «Завантажити розпаковане розширення» та виберіть папку з manifest.json. Вкажіть адресу сервера в Arx, увійдіть і перезавантажте вкладки.</p></details>
+          <details><summary>Що робити, якщо я забуду майстер-пароль?</summary><p>Відновити його неможливо. Збережіть майстер-пароль у безпечному місці офлайн і регулярно робіть зашифрований експорт. Код відновлення допомагає лише в разі втрати другого фактора.</p></details>
+        </div>
+      </section>
+    </div>
+  </main>
+  <footer class="wrap"><a class="logo" href="#top"><svg aria-hidden="true"><use href="../symbols.svg#tower"/></svg>Arx</a><a href="https://github.com/nyandaryn/arx/blob/main/LICENSE">MIT ліцензія</a><a href="https://github.com/nyandaryn/arx">GitHub</a><a href="../llms.txt">llms.txt</a></footer>
+  <div role="status" class="feedback"></div>
+</body>
+</html>

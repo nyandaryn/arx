@@ -1,5 +1,7 @@
 # Arx
 
+[Website](https://nyandaryn.github.io/arx/) · [Українською](https://nyandaryn.github.io/arx/uk/) · [Install with AI](https://nyandaryn.github.io/arx/#ai) · [Manual setup](https://nyandaryn.github.io/arx/#setup)
+
 Свой менеджер паролей с нулевым разглашением, по образцу Bitwarden. Сервер хранит только шифротекст.
 Всё шифруется и расшифровывается на ваших устройствах ключом, который выводится из мастер-пароля.
 

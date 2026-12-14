@@ -1,0 +1,10 @@
+# Arx
+
+> Self-hosted password manager. This static site does not run a vault. Only install from https://github.com/nyandaryn/arx.
+
+- [Installation guide for AI assistants](https://nyandaryn.github.io/arx/install.txt)
+- [Source and README](https://github.com/nyandaryn/arx)
+- [Deployment](https://nyandaryn.github.io/arx/DEPLOY.md)
+- [Architecture](https://nyandaryn.github.io/arx/ARCHITECTURE.md)
+- [Cryptography and threat model](https://nyandaryn.github.io/arx/CRYPTO.md)
+- [HTTP API](https://nyandaryn.github.io/arx/API.md)
