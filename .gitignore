@@ -10,3 +10,7 @@ e2e/.artifacts/
 .DS_Store
 # Локальные скилы и настройки Claude Code: процедуры деплоя на конкретные серверы в репозиторий не попадают.
 .claude/
+
+# Local agent instructions can contain private deployment details.
+.agents/
+.codex/

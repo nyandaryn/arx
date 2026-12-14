@@ -86,7 +86,7 @@ client_max_body_size 64m;
 с `ARX_TRUST_PROXY=1` и https-адресом в `ARX_PUBLIC_URL` сам отвечает 308 на https-адрес для запросов с
 `X-Forwarded-Proto: http`.
 
-Готовый пример выкатки через Cloudflare Tunnel, с релизами и откатом — [`deploy/workstation/`](../deploy/workstation/README.md).
+Готовый пример выкатки через Cloudflare Tunnel, с релизами и откатом — [`deploy/linux/`](../deploy/linux/README.md).
 
 ## Первый пользователь
 

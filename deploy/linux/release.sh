@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Выкатка релиза Arx на сервер (systemd --user, 127.0.0.1:4160; см. deploy/workstation/README.md).
+# Выкатка релиза Arx на сервер (systemd --user, 127.0.0.1:4090; см. deploy/linux/README.md).
 # Выполняется НА СЕРВЕРЕ версией скрипта из того самого коммита, который выкатывается, — изменения процедуры
 # едут вместе с кодом:
 #
-#   ssh <сервер> 'git --git-dir ~/git/arx.git show <commit>:deploy/workstation/release.sh | bash -s -- <commit>'
+#   ssh <сервер> 'git --git-dir ~/git/arx.git show <commit>:deploy/linux/release.sh | bash -s -- <commit>'
 #
 # Шаги: код коммита из bare-репозитория → новый каталог релиза → Bun версии из packageManager (скачивается
 # один раз, SHA-256 сверяется) → bun install → typecheck и тесты → сборка веб-хранилища → переключение
@@ -25,10 +25,10 @@ keep=5
 
 fail() { echo "release.sh: $*" >&2; exit 1; }
 
-[ -f "$env_file" ] || fail "нет $env_file — сначала первичная настройка (deploy/workstation/README.md)"
+[ -f "$env_file" ] || fail "нет $env_file — сначала первичная настройка (deploy/linux/README.md)"
 port=$(sed -n 's/^ARX_PORT=//p' "$env_file" | tail -n 1)
 # Без ARX_PORT приложение слушало бы 4090 (apps/server/src/config.ts), а проверка стучалась бы не туда.
-[ -n "$port" ] || fail "в $env_file не задан ARX_PORT (production: 4160)"
+[ -n "$port" ] || fail "в $env_file не задан ARX_PORT (например, 4090)"
 # Без ARX_DATA_DIR база легла бы внутрь каталога релиза и пропала бы при чистке старых релизов.
 grep -qE '^ARX_DATA_DIR=.+' "$env_file" || fail "в $env_file не задан ARX_DATA_DIR"
 signup=$(sed -n 's/^ARX_SIGNUP=//p' "$env_file" | tail -n 1)
@@ -96,8 +96,8 @@ point "$rel"
 switched=1
 
 mkdir -p "$unit_dir"
-if ! cmp -s "$rel/deploy/workstation/$unit" "$unit_dir/$unit"; then
-  install -m 0644 "$rel/deploy/workstation/$unit" "$unit_dir/$unit"
+if ! cmp -s "$rel/deploy/linux/$unit" "$unit_dir/$unit"; then
+  install -m 0644 "$rel/deploy/linux/$unit" "$unit_dir/$unit"
   systemctl --user daemon-reload
   systemctl --user enable "$unit" >/dev/null 2>&1
   echo "юнит $unit обновлён"

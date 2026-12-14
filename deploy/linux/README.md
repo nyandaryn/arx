@@ -1,19 +1,19 @@
 # Выкатка Arx на сервер: релизы, откат, Cloudflare Tunnel
 
 Пример боевой установки на Linux-сервер без root. Сервис `arx.service` работает в **systemd --user**
-(нужен `loginctl enable-linger`). Приложение слушает только `127.0.0.1:4160`; наружу его выставляет
+(нужен `loginctl enable-linger`). Приложение слушает только `127.0.0.1:4090`; наружу его выставляет
 **Cloudflare Tunnel** на ваш домен (ниже — `vault.example.com`). Регистрация закрыта (`ARX_SIGNUP=closed`).
 
 ## Вход снаружи
 
 ```
 браузер, расширение → https://vault.example.com → Cloudflare (TLS) → туннель
-                    → http://127.0.0.1:4160 (arx: API и веб-хранилище)
+                    → http://127.0.0.1:4090 (arx: API и веб-хранилище)
 ```
 
 Для remotely-managed туннеля маршрут задаётся в дашборде Cloudflare:
 **Networking → Tunnels → <туннель> → Routes → Add route → Published application**, Service URL
-`http://127.0.0.1:4160` (именно 127.0.0.1: сервис слушает только IPv4-loopback). DNS-запись Cloudflare создаёт
+`http://127.0.0.1:4090` (именно 127.0.0.1: сервис слушает только IPv4-loopback). DNS-запись Cloudflare создаёт
 сам; cloudflared подхватывает маршрут без рестарта.
 
 Если «Always Use HTTPS» на зоне выключен, `http://` доходит до приложения, и оно само отвечает 308 на https-адрес
@@ -34,7 +34,7 @@
 | Bun                            | `~/.local/share/arx/bun/<версия>/bun` — из `packageManager`; в релизе `.runtime/bun` |
 | данные: `arx.db`, `server.key` | `~/.local/share/arx/data/` (`ARX_DATA_DIR`, 0700)                                    |
 | настройки                      | `~/.config/arx/environment` (0600)                                                   |
-| юнит                           | `~/.config/systemd/user/arx.service` — копия из `deploy/workstation/`                |
+| юнит                           | `~/.config/systemd/user/arx.service` — копия из `deploy/linux/`                      |
 
 Данные и настройки лежат вне релизов: выкатка и откат их не трогают. Общий `~/.bun` Arx не использует:
 смена версии Bun — это правка `packageManager` в коммите, `release.sh` скачает её сам (с проверкой
@@ -48,7 +48,7 @@ SHA-256, сборка под x86_64 или arm64 по процессору се�
 
 ```sh
 git push <ремоут> main
-ssh <сервер> 'git --git-dir ~/git/arx.git show main:deploy/workstation/release.sh | bash -s -- main'
+ssh <сервер> 'git --git-dir ~/git/arx.git show main:deploy/linux/release.sh | bash -s -- main'
 ```
 
 `release.sh` берётся из выкатываемого коммита: собирает релиз, при необходимости ставит Bun нужной версии,
@@ -65,14 +65,14 @@ ssh <сервер> 'git --git-dir ~/git/arx.git show main:deploy/workstation/rel
    ```
    NODE_ENV=production
    ARX_HOST=127.0.0.1
-   ARX_PORT=4160
+   ARX_PORT=4090
    ARX_DATA_DIR=<домашний каталог>/.local/share/arx/data
    ARX_SIGNUP=closed
    ARX_PUBLIC_URL=https://vault.example.com
    ARX_TRUST_PROXY=1
    ```
 3. Локально: `git remote add <ремоут> <сервер>:git/arx.git`, затем «Выкатка».
-4. Маршрут `vault.example.com → http://127.0.0.1:4160` в туннеле (см. «Вход снаружи»).
+4. Маршрут `vault.example.com → http://127.0.0.1:4090` в туннеле (см. «Вход снаружи»).
 5. Первый аккаунт. Пока на сервере нет ни одного аккаунта, `closed` работает как `invite`: регистрация
    только по одноразовому коду из CLI. Код:
 
@@ -116,7 +116,7 @@ ssh <сервер> 'git --git-dir ~/git/arx.git show main:deploy/workstation/rel
 ```sh
 systemctl --user status arx.service
 journalctl --user -u arx.service -n 50 --no-pager
-curl -fsS http://127.0.0.1:4160/api/info        # {"name","version","signup"}
+curl -fsS http://127.0.0.1:4090/api/info        # {"name","version","signup"}
 ```
 
 CLI администратора (`users`, `logout <email>`, `reset-2fa <email>`, `delete-user <email> --yes`, `cluster`,

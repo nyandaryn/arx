@@ -1,6 +1,6 @@
 # Arx — пользовательский юнит systemd (systemd --user, linger включён), один на все ноды.
-# Ставит и обновляет его deploy/workstation/release.sh; вручную копировать не нужно.
-# Наружу: ваш домен → Cloudflare Tunnel (или другой прокси) → http://127.0.0.1:4160.
+# Ставит и обновляет его deploy/linux/release.sh; вручную копировать не нужно.
+# Наружу: ваш домен → Cloudflare Tunnel (или другой прокси) → http://127.0.0.1:4090.
 #
 # Раскладка: код — ~/.local/share/arx/releases/<время>-<коммит>, активный релиз — симлинк
 # ~/.local/share/arx/current, данные (arx.db, server.key) — ~/.local/share/arx/data,
