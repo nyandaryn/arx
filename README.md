@@ -1,82 +1,125 @@
 # Arx
 
-[Website](https://nyandaryn.github.io/arx/) · [Українською](https://nyandaryn.github.io/arx/uk/) · [Install with AI](https://nyandaryn.github.io/arx/#ai) · [Manual setup](https://nyandaryn.github.io/arx/#setup)
+**English** · [Українська](README.uk.md)
 
-Свой менеджер паролей с нулевым разглашением, по образцу Bitwarden. Сервер хранит только шифротекст.
-Всё шифруется и расшифровывается на ваших устройствах ключом, который выводится из мастер-пароля.
+Arx is an open-source password manager you host on your own computer or server. It comes with a web vault
+and a Chrome extension. Your device encrypts each vault item before syncing it to the server.
 
-- **Пароли**: логины с несколькими сайтами и правилами совпадения, генератор, история паролей,
-  заметки, свои поля, папки, избранное, корзина.
-- **Коды 2FA (TOTP)**: живые коды в карточке записи и на отдельном экране. Секрет добавляется из
-  `otpauth://`, из картинки с QR-кодом или (в расширении) с QR-кода на открытой странице. Поддерживаются
-  Steam Guard, SHA-256 и SHA-512.
-- **Passkeys**: расширение работает как аутентификатор WebAuthn. Passkey сохраняется в хранилище,
-  синхронизируется между устройствами и используется для входа на сайты.
-- **SSH-ключи**: хранение приватного и открытого ключа с отпечатком и парольной фразой, создание нового
-  ключа Ed25519, копирование и скачивание файла ключа. Это хранилище, а не `ssh-agent`: чтобы подключиться,
-  ключ нужно выгрузить.
-- **Серверы**: адрес, порт, учётная запись и её пароль (тот, что спрашивает `sudo`) в отдельном разделе,
-  привязка к SSH-ключу из хранилища, готовая команда `ssh user@host`. В карточке ключа видно, какие серверы
-  им открываются.
-- **Импорт из Google Chrome** (CSV из `chrome://password-manager/settings`), а также из Edge, Firefox,
-  Safari, Bitwarden и из собственного экспорта Arx. Есть предпросмотр и пропуск дубликатов.
-- **Экспорт**: зашифрованный файл (резервная копия), JSON или CSV в формате Chrome.
-- **Клиенты**: веб-хранилище (просмотр и правка записей, коды, импорт и экспорт, безопасность
-  аккаунта) и расширение Chrome (заполнение, сохранение паролей после входа, inline-меню в полях,
-  коды 2FA, passkeys).
-- **Кластер**: несколько серверов, в том числе на разных доменах, синхронизируются между собой без главного.
-  Клиенту достаточно адреса одного: остальные он узнаёт сам и при отказе переходит на них без повторного входа.
-- **Аккаунт**: 2FA на вход с одноразовым кодом восстановления, список сессий с отзывом, смена
-  мастер-пароля, перешифровка хранилища новым ключом, регистрация по приглашениям.
+[Website](https://nyandaryn.github.io/arx/) · [Install with AI](https://nyandaryn.github.io/arx/#ai) · [Manual setup](https://nyandaryn.github.io/arx/#setup) · [Deployment guide](docs/DEPLOY.md)
 
-## Быстрый старт (разработка)
+## Get started
 
-Нужен [Bun](https://bun.sh) ≥ 1.4.3.
+**With an AI assistant** — [copy the installation prompt](https://nyandaryn.github.io/arx/#ai) into a coding
+assistant with terminal access. It can follow the [installation instructions](docs/install.txt) to set up
+and check Arx. Keep your invite code and master password out of the chat.
+
+**On your own computer** — for a fresh installation on Linux or macOS, you need Git and
+[Bun](https://bun.sh/) 1.4.3 or later. Run these commands in a terminal.
 
 ```bash
-bun install
-printf 'ARX_PORT=4090\nARX_DATA_DIR=./data/dev\nARX_SIGNUP=open\n' > apps/server/dev.env
-bun run dev            # API на http://127.0.0.1:4090
-bun run dev:web        # веб-хранилище с HMR на http://127.0.0.1:4091 (проксирует /api)
-bun run build:extension
+umask 077
+git clone https://github.com/nyandaryn/arx.git
+cd arx
+bun install --frozen-lockfile
+bun run build:web
+bun run start
 ```
 
-Расширение: `chrome://extensions` → «Режим разработчика» → «Загрузить распакованное» →
-`apps/extension/dist`. В popup укажите сервер `http://127.0.0.1:4090`.
+Leave the server running. In a second terminal, open the same `arx` directory and generate a one-time
+invite valid for 24 hours.
 
-Чтобы на странице `#/extension` работало скачивание архива в режиме `dev:web`, нужен хотя бы один запуск
-`bun run build:web`.
+```bash
+bun run admin invite --days 1
+```
 
-Демо-сайт с формой входа и passkeys для ручной проверки расширения:
-`bun e2e/rp-site.ts` → `http://localhost:4092/login`, `http://localhost:4092/passkeys`.
+Open [your local vault](http://127.0.0.1:4090/), select **Регистрация** (Register) and enter the invite,
+your email address and a unique master password. The vault and extension currently use Russian.
 
-## Команды
+Arx stores its database and server key in `data/` by default. Keep this directory safe. To restart the server,
+run `bun run start` from the same directory as before. For access from other devices, follow the
+[HTTPS deployment guide](docs/DEPLOY.md).
 
-| Команда                   | Что делает                                                                                                                            |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `bun run dev`             | Сервер с перезапуском при изменениях (`apps/server/dev.env`)                                                                          |
-| `bun run dev:web`         | Веб-хранилище с горячей перезагрузкой                                                                                                 |
-| `bun run build`           | Сборка веб-хранилища и расширения, упакованного в архив для скачивания с сайта                                                        |
-| `bun run start`           | Боевой запуск сервера                                                                                                                 |
-| `bun run admin <команда>` | CLI администратора: `invite`, `invites`, `users`, `reset-2fa`, `logout`, `delete-user`, `cluster-secret`, `cluster`, `cluster-remove` |
-| `bun run check`           | Типы, Biome, юнит- и серверные тесты                                                                                                  |
-| `bun run test:e2e`        | Сквозные тесты расширения в Chromium (Playwright)                                                                                     |
+### Connect Chrome
 
-## Документация
+1. Open the [extension page](http://127.0.0.1:4090/#/extension) on your local server. For a remote server,
+   open `/#/extension` on its HTTPS address.
+2. Download the archive and extract it to a permanent folder.
+3. Open `chrome://extensions`, enable **Developer mode**, click **Load unpacked** and select the folder
+   containing `manifest.json`.
+4. Open Arx, enter your server address (`http://127.0.0.1:4090` for a local install), sign in and reload
+   any tabs that were already open.
 
-- [Архитектура](docs/ARCHITECTURE.md): пакеты, синхронизация, устройство расширения и его модель доверия.
-- [Криптография](docs/CRYPTO.md): иерархия ключей, форматы, passkeys, модель угроз.
-- [HTTP API](docs/API.md)
-- [Развёртывание](docs/DEPLOY.md): systemd, прокси, первый пользователь, кластер, резервные копии, установка расширения.
+## Features
 
-## Главное о безопасности
+- **Passwords and notes.** Generate passwords, review password history and save logins for multiple sites
+  with custom matching rules. Organize entries with folders, favorites, custom fields and trash.
+- **Chrome extension.** Fill credentials from a menu inside a form field, save passwords after sign-in
+  and use passkeys and verification codes.
+- **Two-factor codes (TOTP).** View codes in a vault entry or on a separate screen. Add a secret from an
+  `otpauth://` link, a QR image or a QR code on the current tab. Arx supports Steam Guard, SHA-256 and SHA-512.
+- **Passkeys.** The extension acts as a WebAuthn authenticator. Save passkeys in the vault and sync them
+  across devices.
+- **SSH keys and servers.** Generate Ed25519 keys or store existing key pairs, fingerprints and passphrases.
+  Link a key to server records with an address, port, username and account password. Copy an `ssh user@host`
+  command and see which servers use each key. Arx does not run an SSH agent, so export the key before use.
+- **Import and export.** Preview imports from Chrome, Edge, Firefox, Safari, Bitwarden or Arx and skip
+  duplicates. For Chrome, export a CSV from `chrome://password-manager/settings`. Export your vault as an
+  encrypted backup, JSON or Chrome-compatible CSV.
+- **Account controls.** Enable two-factor sign-in with a single-use recovery code, review and revoke sessions,
+  change your master password, rotate the vault encryption key and restrict registration to invitees.
+- **Multi-server sync.** Run peer servers on different domains. Clients discover the other servers from
+  one address and switch automatically if a server goes offline, without asking you to sign in again.
 
-- Мастер-пароль не покидает устройство. Сервер получает только производный `authKey` и хранит его
-  argon2id-хеш.
-- Забытый мастер-пароль восстановить нельзя, ни вам, ни администратору. Делайте зашифрованный экспорт.
-- Расширение заполняет логин только по вашему действию и только в кадры, чей адрес совпадает с адресом
-  записи.
+## Security and recovery
 
-## Лицензия
+- Your master password stays on your device. The server receives a derived `authKey` and stores its Argon2id hash.
+- **A forgotten master password cannot be recovered**, even by the server administrator. Keep a safe offline
+  copy and make regular encrypted exports. The two-factor recovery code only replaces the second factor.
+- The extension fills credentials only when you request it and only in frames whose URLs match the entry.
 
-[MIT](LICENSE).
+## Development
+
+First stop any local Arx server using port 4090. From the repository root, install dependencies and create
+a local configuration for development.
+This example enables open registration on the local development server and keeps test data in `data/dev`.
+
+```bash
+bun install --frozen-lockfile
+test -e apps/server/dev.env || printf 'ARX_PORT=4090\nARX_DATA_DIR=./data/dev\nARX_SIGNUP=open\n' > apps/server/dev.env
+bun run dev
+```
+
+Run `bun run dev:web` in a separate terminal. The web vault at `http://127.0.0.1:4091` forwards `/api`
+to `http://127.0.0.1:4090`.
+
+Run `bun run build:extension` and load `apps/extension/dist` in Chrome. To enable the archive download
+at `/#/extension` in development, run `bun run build:web` at least once.
+
+For manual extension tests, run `bun e2e/rp-site.ts` and open [the login form](http://localhost:4092/login)
+or [the passkey demo](http://localhost:4092/passkeys).
+
+### Commands
+
+| Command                   | Purpose                                                                               |
+| ------------------------- | ------------------------------------------------------------------------------------- |
+| `bun run dev`             | Restart the API server on changes using `apps/server/dev.env`.                        |
+| `bun run dev:web`         | Serve the web vault with hot reload.                                                  |
+| `bun run build`           | Build the web vault and bundle the extension as a downloadable archive.               |
+| `bun run start`           | Start the production server.                                                          |
+| `bun run admin <command>` | Manage invites, users and cluster nodes with the [admin CLI](apps/server/src/cli.ts). |
+| `bun run check`           | Run type checks, Biome, unit tests and server tests.                                  |
+| `bun run test:e2e`        | Test the extension in Chromium with Playwright.                                       |
+
+## Technical documentation
+
+The following guides are in Russian.
+
+- [Architecture](docs/ARCHITECTURE.md) covers packages, synchronization and the extension’s trust model.
+- [Cryptography](docs/CRYPTO.md) covers the key hierarchy, data formats, passkeys and threat model.
+- [HTTP API](docs/API.md) describes the server endpoints.
+- [Deployment](docs/DEPLOY.md) covers systemd, reverse proxies, the first account, clustering, backups
+  and extension installation.
+
+## License
+
+[MIT](LICENSE)
