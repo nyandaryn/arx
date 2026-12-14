@@ -4,9 +4,11 @@ import {
   base32Decode,
   ConflictError,
   type LoginItem,
+  MemoryStorage,
   newLogin,
   newNote,
   totpCode,
+  Vault,
   WrongPasswordError,
 } from '@arx/core';
 import { FAST_KDF, makeServer, makeVault, SERVER } from './harness.ts';
@@ -344,11 +346,40 @@ describe('account security', () => {
     expect(phone.snapshot().status).toBe('logged-out');
   });
 
+  test('a device signing in and out ends no session but its own', async () => {
+    const { server, vault } = await registered();
+    const userId = server.store.userByEmail(EMAIL)?.id as string;
+    // As many devices as one likes: a new session never pushes an older one out.
+    for (let i = 0; i < 12; i++) {
+      const cli = await Vault.open({
+        storage: new MemoryStorage(),
+        device: { name: `tool ${i}`, type: 'cli' },
+        defaultServerUrl: SERVER,
+        fetch: server.fetch,
+      });
+      await cli.login(SERVER, EMAIL, PASSWORD);
+      expect(server.store.sessionsOf(userId)).toHaveLength(2);
+      await cli.logout();
+      expect(server.store.sessionsOf(userId).map((s) => s.device_type)).toEqual(['web']);
+    }
+    await vault.sync();
+    expect(vault.snapshot()).toMatchObject({ status: 'unlocked', syncError: null, sessionRejected: false });
+  });
+
   test('sessions expire after 30 idle days', async () => {
     const { server, vault } = await registered();
     server.clock.now += 31 * 24 * 3600_000;
     await expect(vault.sync()).rejects.toBeInstanceOf(ApiError);
-    expect(vault.snapshot().status).toBe('logged-out');
+    // The server answered: the client is told the session is over, not that the server is out of reach.
+    expect(vault.snapshot()).toMatchObject({ status: 'logged-out', sessionRejected: true, email: EMAIL });
+    await vault.login(SERVER, EMAIL, PASSWORD);
+    expect(vault.snapshot()).toMatchObject({ status: 'unlocked', syncError: null, sessionRejected: false });
+  });
+
+  test('signing out oneself is not a refused session', async () => {
+    const { vault } = await registered();
+    await vault.logout();
+    expect(vault.snapshot()).toMatchObject({ status: 'logged-out', sessionRejected: false });
   });
 
   test('a sensitive action with a wrong password is 403, not a logout', async () => {

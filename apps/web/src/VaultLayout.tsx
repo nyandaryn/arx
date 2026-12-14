@@ -40,6 +40,7 @@ import {
   KeyRound,
   Layers,
   Lock,
+  LogIn,
   Menu,
   Pencil,
   Plus,
@@ -108,6 +109,8 @@ export function VaultLayout() {
   const [query, setQuery] = useState('');
   const [drawer, setDrawer] = useState(false);
   const [folderDialog, setFolderDialog] = useState<{ entry?: VaultEntry<FolderItem> } | null>(null);
+  const [loginAgain, setLoginAgain] = useState(false);
+  const vault = useVault();
   const searchRef = useRef<HTMLInputElement>(null);
 
   const folders = useMemo(() => snapshot.entries.filter(isFolder), [snapshot.entries]);
@@ -228,7 +231,7 @@ export function VaultLayout() {
           {nav('extension', <Puzzle size={17} />)}
           {nav('settings', <Settings size={17} />)}
         </nav>
-        <SidebarFooter />
+        <SidebarFooter onLoginAgain={() => setLoginAgain(true)} />
       </aside>
       <button type="button" className="scrim" aria-label="Закрыть меню" onClick={() => setDrawer(false)} />
 
@@ -361,6 +364,18 @@ export function VaultLayout() {
           onDeleted={() => go('all')}
         />
       )}
+      {loginAgain && (
+        <ConfirmDialog
+          title="Войти снова?"
+          confirmLabel="Войти снова"
+          onClose={() => setLoginAgain(false)}
+          onConfirm={() => vault.logout()}
+        >
+          Сервер больше не принимает сессию этого браузера. Сохранённая здесь копия хранилища будет удалена и
+          загрузится заново после входа. Если другой сервер кластера сейчас недоступен, на нём могли остаться
+          изменения, которых нет на этом: сначала дождитесь его или сделайте экспорт.
+        </ConfirmDialog>
+      )}
     </div>
   );
 }
@@ -411,7 +426,7 @@ function EmptyList({ view, searching, onNew }: { view: View; searching: boolean;
   );
 }
 
-function SidebarFooter() {
+function SidebarFooter({ onLoginAgain }: { onLoginAgain: () => void }) {
   const snapshot = useSnapshot();
   const vault = useVault();
   const toast = useToast();
@@ -428,7 +443,15 @@ function SidebarFooter() {
   return (
     <div className="sidebar-foot">
       <div className="row-flex small">
-        {snapshot.syncError ? (
+        {snapshot.sessionRejected ? (
+          // The server answered: the session is over there, and only signing in again helps.
+          <span
+            className="danger-text row-flex grow"
+            title="Сервер больше не принимает сессию этого браузера. Записи показаны из сохранённой копии"
+          >
+            <AlertTriangle size={14} /> Сессия завершена
+          </span>
+        ) : snapshot.syncError ? (
           <span className="danger-text row-flex grow" title={snapshot.syncError}>
             <AlertTriangle size={14} /> Нет связи с сервером
           </span>
@@ -454,6 +477,11 @@ function SidebarFooter() {
           <RefreshCw size={14} className={snapshot.syncing ? 'spin' : undefined} />
         </IconButton>
       </div>
+      {snapshot.sessionRejected && (
+        <Button variant="primary" size="sm" block icon={<LogIn size={14} />} onClick={onLoginAgain}>
+          Войти снова
+        </Button>
+      )}
       <div className="row-flex">
         <span className="ellipsis grow small muted" title={snapshot.email}>
           {snapshot.email}

@@ -46,6 +46,12 @@ export function AuthScreen(props: { serverEditable: boolean; footer?: ReactNode 
     <div className="auth-wrap">
       <div className="auth stack-lg">
         <Brand />
+        {snapshot.sessionRejected && (
+          <div className="alert alert-info" role="status">
+            <ShieldAlert size={16} />
+            <span>Сессия завершена: истёк срок, её отозвали или сменили мастер-пароль. Войдите снова.</span>
+          </div>
+        )}
         <div className="tabs" role="tablist">
           <button
             type="button"

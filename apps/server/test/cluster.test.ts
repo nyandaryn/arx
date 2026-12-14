@@ -582,9 +582,22 @@ describe('a client when a node fails', () => {
     await expect(vault.sync()).rejects.toThrow();
     expect(vault.snapshot().status).toBe('unlocked');
     expect(names(vault)).toEqual(['Cached']);
+    // A answered, so this is not a lost connection: the session is refused, and the client says so.
+    expect(vault.snapshot().sessionRejected).toBe(true);
     net.down.delete(B);
     await vault.sync();
-    expect(vault.snapshot().activeUrl).toBe(B);
+    expect(vault.snapshot()).toMatchObject({ activeUrl: B, syncError: null, sessionRejected: false });
+  });
+
+  test('all nodes down is a lost connection, not a refused session', async () => {
+    const { net, a, b } = await twoNodes();
+    const vault = await registered(net);
+    await settle(a, b);
+    net.down.set(A, 'refused');
+    net.down.set(B, 'proxy-error');
+    await expect(vault.sync()).rejects.toThrow();
+    expect(vault.snapshot()).toMatchObject({ status: 'unlocked', sessionRejected: false });
+    expect(vault.snapshot().syncError).not.toBeNull();
   });
 
   test('a session every node refuses ends', async () => {
@@ -595,7 +608,117 @@ describe('a client when a node fails', () => {
     a.store.deleteOtherSessions(id, null);
     await settle(a, b);
     await expect(vault.sync()).rejects.toThrow();
-    expect(vault.snapshot().status).toBe('logged-out');
+    expect(vault.snapshot()).toMatchObject({ status: 'logged-out', sessionRejected: true });
+  });
+
+  test('a node removed from the cluster does not keep a refused session open', async () => {
+    const net = new Network();
+    const a = await addNode(net, A);
+    const b = await addNode(net, B, [A]);
+    await settle(a, b);
+    const vault = await registered(net);
+    await vault.save(login('Cached'));
+    await settle(a, b);
+    expect(vault.snapshot().nodes).toEqual([A, B]);
+
+    // B is replaced by C: taken out of the cluster and switched off. This client does not come back before
+    // its session expires, so it never hears: its list of nodes is renewed only by a sync, and a sync takes
+    // a session.
+    const c = await addNode(net, C, [A]);
+    await settle(a, b, c);
+    a.store.removeNode(B);
+    await settle(a, c);
+    net.down.set(B, 'refused');
+    net.clock.now += 31 * 24 * 3600_000;
+    const info = await (await net.fetchFor('client')(`${A}/api/info`)).json();
+    expect(info).toMatchObject({ nodes: [A, C], removed: [B] });
+
+    await expect(vault.sync()).rejects.toThrow();
+    // Not “B is out of reach, so keep waiting”, for ever: A says B is gone, and C refuses the session too.
+    expect(vault.snapshot()).toMatchObject({ status: 'logged-out', sessionRejected: true, email: EMAIL });
+    expect(net.requests).toContain(`client ${C}/api/account`);
+    await vault.login(A, EMAIL, PASSWORD);
+    expect(vault.snapshot()).toMatchObject({ status: 'unlocked', nodes: [A, C], sessionRejected: false });
+    expect(names(vault)).toEqual(['Cached']);
+  });
+
+  test('a removed home server does not keep a refused session open either', async () => {
+    const { net, a, b } = await twoNodes();
+    const vault = await registered(net);
+    await settle(a, b);
+    net.down.set(A, 'refused');
+    await vault.sync();
+    expect(vault.snapshot()).toMatchObject({ serverUrl: A, activeUrl: B });
+
+    b.store.removeNode(A);
+    await b.cluster.sync();
+    net.clock.now += 31 * 24 * 3600_000;
+    await expect(vault.sync()).rejects.toThrow();
+    expect(vault.snapshot()).toMatchObject({ status: 'logged-out', sessionRejected: true });
+  });
+
+  test('a node the answering one never heard of is still waited for', async () => {
+    const { net, a, b } = await twoNodes();
+    const vault = await registered(net);
+    await vault.save(login('Cached'));
+    await settle(a, b);
+
+    // A comes back from a backup older than the cluster: it knows neither the session nor B, and B is away.
+    // B may hold what only it and this cache have, so nothing is thrown away, however often the client asks.
+    const restored = await addNode(net, A);
+    await restored.cluster.sync();
+    net.down.set(B, 'refused');
+    for (let i = 0; i < 2; i++) {
+      await expect(vault.sync()).rejects.toThrow();
+      expect(vault.snapshot()).toMatchObject({ status: 'unlocked', nodes: [A, B], sessionRejected: true });
+      expect(names(vault)).toEqual(['Cached']);
+    }
+
+    net.down.delete(B);
+    await vault.sync();
+    expect(vault.snapshot()).toMatchObject({ activeUrl: B, syncError: null, sessionRejected: false });
+  });
+
+  test('a node that joined since the last sync is asked before a refused session ends', async () => {
+    const { net, a, b } = await twoNodes();
+    const vault = await registered(net);
+    await vault.save(login('Cached'));
+    await settle(a, b);
+    const c = await addNode(net, C, [A]);
+    await settle(a, b, c);
+    expect(vault.snapshot().nodes).toEqual([A, B]);
+
+    // As after restoring A from an old backup, while B is away: only C can vouch for the session.
+    a.store.db.query('DELETE FROM sessions').run();
+    net.down.set(B, 'refused');
+    await vault.sync();
+    expect(vault.snapshot()).toMatchObject({
+      status: 'unlocked',
+      activeUrl: C,
+      nodes: [A, B, C],
+      syncError: null,
+      sessionRejected: false,
+    });
+    expect(names(vault)).toEqual(['Cached']);
+  });
+
+  test('a node that just started does not get to say who was removed', async () => {
+    const { net, a, b } = await twoNodes();
+    const vault = await registered(net);
+    await vault.save(login('Cached'));
+    await settle(a, b);
+
+    // A restarts believing B removed, and has not talked to anyone yet: B may have joined again since.
+    const restarted = await addNode(net, A, [B]);
+    restarted.store.db.transaction(() => {
+      restarted.store.putNode({ id: 'old-b', url: B, version: 1, removed: 1 });
+    })();
+    expect(restarted.cluster.removed()).toEqual([B]);
+    expect(restarted.cluster.synced()).toBe(false);
+    net.down.set(B, 'refused');
+    await expect(vault.sync()).rejects.toThrow();
+    expect(vault.snapshot()).toMatchObject({ status: 'unlocked', sessionRejected: true });
+    expect(names(vault)).toEqual(['Cached']);
   });
 
   test('a login reaches another node when the given one is down', async () => {

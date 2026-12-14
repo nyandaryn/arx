@@ -31,6 +31,7 @@ import {
   ResolveConflictRequest,
   RestoreItemsRequest,
   RotateKeyRequest,
+  type ServerInfo,
   type SessionInfo,
   TwoFactorDisableRequest,
   TwoFactorEnableRequest,
@@ -186,6 +187,17 @@ export function createApp(deps: AppDeps): App {
       event('password_check_failed', ctx.user.id, ctx.ip);
       throw new HttpError(403, 'invalid_credentials', 'wrong master password');
     }
+  }
+
+  function serverInfo(): ServerInfo {
+    const removed = cluster?.removed() ?? [];
+    return {
+      name: 'arx',
+      version: deps.version,
+      signup: signupMode(),
+      ...(cluster ? { nodes: cluster.nodes(), synced: cluster.synced() } : {}),
+      ...(removed.length > 0 ? { removed } : {}),
+    };
   }
 
   function fakeSalt(email: string): string {
@@ -600,13 +612,7 @@ export function createApp(deps: AppDeps): App {
       method: 'GET',
       path: /^\/api\/info$/,
       auth: false,
-      handler: () =>
-        json({
-          name: 'arx',
-          version: deps.version,
-          signup: signupMode(),
-          ...(cluster ? { nodes: cluster.nodes(), synced: cluster.synced() } : {}),
-        }),
+      handler: () => json(serverInfo()),
     },
     { method: 'POST', path: /^\/api\/auth\/prelogin$/, auth: false, handler: prelogin },
     { method: 'POST', path: /^\/api\/auth\/register$/, auth: false, handler: register },

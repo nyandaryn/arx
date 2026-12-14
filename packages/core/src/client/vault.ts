@@ -12,7 +12,11 @@
  * - A 401 from the server means the session is gone (revoked, expired, password changed on another
  *   device): the local session and cache are cleared, the e-mail is kept for the login form. In a cluster
  *   only when no node accepts the session and none is out of reach: a node may simply not have heard of
- *   it yet, and a wrong guess here would throw away the only copy of the cache.
+ *   it yet, and a wrong guess here would throw away the only copy of the cache. A node the cluster has
+ *   removed is not waited for: the node that refused the session says which those are, because the list
+ *   from the last sync is renewed only by a sync, and a sync takes a session.
+ * - A refused session is not a failed connection (`sessionRejected`): the server answered, and waiting
+ *   will not help. The way out is to sign in again.
  * - In a cluster the client learns the nodes from every sync. When the node in use fails, every call moves
  *   to another node that accepts the session and retries there; when `serverUrl` comes back, it moves home.
  *   Sync cursors mean nothing on another node, so a move starts over with a full sync. Item revisions do
@@ -117,6 +121,12 @@ export interface VaultSnapshot {
   syncing: boolean;
   lastSyncAt: number | null;
   syncError: string | null;
+  /**
+   * The server refused the session: it was revoked, it expired, or the password changed. Logged out, this
+   * is why. With a session, the node in use refused it and it is kept only because another node, which may
+   * still know it, could not be asked. Either way the server answered: this is not a lost connection.
+   */
+  sessionRejected: boolean;
 }
 
 export class VaultLockedError extends Error {
@@ -148,6 +158,9 @@ const RESTORE_BATCH_ITEMS = Math.min(200, LIMITS.itemsPerBatch);
 const RESTORE_BATCH_CHARS = 4 * 1024 * 1024;
 /** How often a client away from its home server looks whether it is back. */
 const HOME_PROBE_INTERVAL_MS = 60_000;
+
+/** What a node says of a session: it works and accepts it, it refuses it, or it gives no answer. */
+type ProbeAnswer = 'ok' | 'unreachable' | 'rejected';
 
 /** Tokens go only over TLS (or to this machine), whatever a server lists. */
 function isNodeUrl(url: string): boolean {
@@ -194,6 +207,7 @@ export class Vault {
   private syncing = false;
   private lastSyncAt: number | null = null;
   private syncError: string | null = null;
+  private sessionRejected = false;
   private current: VaultSnapshot;
   private apiClient: ApiClient | null = null;
   private lastHomeProbe = 0;
@@ -235,6 +249,7 @@ export class Vault {
       syncing: this.syncing,
       lastSyncAt: this.lastSyncAt,
       syncError: this.syncError,
+      sessionRejected: this.sessionRejected,
     };
   }
 
@@ -374,6 +389,7 @@ export class Vault {
     };
     this.apiClient = null;
     this.userKey = userKey;
+    this.sessionRejected = false;
     this.entries.clear();
     this.problems.clear();
     await this.persist();
@@ -425,6 +441,7 @@ export class Vault {
         // The local session ends whether or not the server heard about it.
       }
     }
+    this.sessionRejected = false;
     await this.dropSession();
   }
 
@@ -441,7 +458,8 @@ export class Vault {
 
   /**
    * Makes a server call. When the node in use fails or does not know the session, it moves to another node
-   * that does and retries there; a 401 ends the local session only when every node says so.
+   * that does and retries there; a 401 ends the local session only when every node says so. Until then the
+   * session stays, marked as refused.
    *
    * `retry: false` is for calls that cannot be repeated blindly (password and 2FA changes): the failed node
    * may have done it, and the answer got lost. Such a call moves, then reports the failure.
@@ -450,39 +468,93 @@ export class Vault {
     const session = this.requireSession();
     const from = this.activeUrl;
     try {
-      return await fn(this.api());
+      const res = await fn(this.api());
+      if (this.sessionRejected && this.state.session === session) {
+        this.sessionRejected = false;
+        this.emit();
+      }
+      return res;
     } catch (e) {
       const rejected = e instanceof ApiError && e.status === 401;
       if (!rejected && !isNodeFailure(e)) throw e;
       // Another call may have moved while this one was failing.
-      const outcome = this.activeUrl === from ? await this.moveToAnotherNode(session) : 'moved';
+      const outcome = this.activeUrl === from ? await this.moveToAnotherNode(session, rejected) : 'moved';
       if (this.state.session !== session) throw e;
       if (outcome === 'moved') {
         this.sync().catch(() => undefined);
         if (opts.retry === false) throw e;
         return fn(this.api());
       }
-      if (rejected && outcome === 'none') await this.dropSession();
+      if (rejected) {
+        this.sessionRejected = true;
+        if (outcome === 'none') await this.dropSession();
+        else this.emit();
+      }
       throw e;
     }
   }
 
-  /** `moved`, or why not: `none` when every other node refused the session (or there are none). */
-  private async moveToAnotherNode(session: PersistedSession): Promise<'moved' | 'unreachable' | 'none'> {
-    const others = [...new Set([this.state.serverUrl, ...(this.state.nodes ?? [])])].filter(
-      (url) => url !== this.activeUrl,
-    );
-    const answers = await Promise.all(others.map((url) => this.probe(url, session.token)));
-    const live = others[answers.indexOf('ok')];
-    if (live && this.state.session === session) {
-      await this.moveTo(live, session);
+  /**
+   * `moved`, or why not: `none` when every other node refused the session (or there are none), `unreachable`
+   * when one that may still know it could not be asked.
+   *
+   * `rejected`: the node in use answered and refused the session. Then it is also asked what became of the
+   * cluster. The list from the last sync is renewed only by a sync, which takes a session: a node removed
+   * since would otherwise count as out of reach for good, and keep a dead session open. Nodes that joined
+   * since are asked like the rest.
+   */
+  private async moveToAnotherNode(
+    session: PersistedSession,
+    rejected: boolean,
+  ): Promise<'moved' | 'unreachable' | 'none'> {
+    const answers = new Map<string, ProbeAnswer>();
+    const ask = async () => {
+      const urls = [...new Set([this.state.serverUrl, ...(this.state.nodes ?? [])])].filter(
+        (url) => url !== this.activeUrl && !answers.has(url),
+      );
+      const got = await Promise.all(urls.map((url) => this.probe(url, session.token)));
+      for (const [i, url] of urls.entries()) answers.set(url, got[i] ?? 'unreachable');
+    };
+    const live = () => [...answers].find(([, answer]) => answer === 'ok')?.[0];
+    await ask();
+    let removed: readonly string[] = [];
+    if (rejected && !live()) {
+      const cluster = await this.clusterNow();
+      if (cluster && this.state.session === session) {
+        removed = cluster.removed;
+        const known = (this.state.nodes ?? []).filter((url) => !removed.includes(url));
+        this.state.nodes = [...known, ...cluster.nodes.filter((url) => !known.includes(url))];
+        await ask();
+      }
+    }
+    const url = live();
+    if (url && this.state.session === session) {
+      await this.moveTo(url, session);
       return 'moved';
     }
-    return answers.includes('unreachable') ? 'unreachable' : 'none';
+    // A removed node comes back only empty: it has nothing to say about this session any more.
+    const waiting = [...answers].some(
+      ([node, answer]) => answer === 'unreachable' && !removed.includes(node),
+    );
+    return waiting ? 'unreachable' : 'none';
+  }
+
+  /**
+   * The cluster as the node in use sees it now: its nodes, and the addresses taken out of it. `null` if the
+   * node does not say, or has just started and may itself be behind.
+   */
+  private async clusterNow(): Promise<{ nodes: string[]; removed: string[] } | null> {
+    try {
+      const info = await new ApiClient(this.activeUrl, null, this.opts.fetch, PROBE_TIMEOUT_MS).info();
+      if (info.synced === false) return null;
+      return { nodes: info.nodes?.filter(isNodeUrl) ?? [], removed: info.removed ?? [] };
+    } catch {
+      return null;
+    }
   }
 
   /** Whether a node works and accepts this session. One still catching up after a restart is not ready. */
-  private async probe(url: string, token: string): Promise<'ok' | 'unreachable' | 'rejected'> {
+  private async probe(url: string, token: string): Promise<ProbeAnswer> {
     const api = new ApiClient(url, token, this.opts.fetch, PROBE_TIMEOUT_MS);
     try {
       const [info] = await Promise.all([api.info(), api.account()]);
@@ -496,6 +568,7 @@ export class Vault {
     if (url === this.state.serverUrl) delete this.state.activeUrl;
     else this.state.activeUrl = url;
     this.apiClient = null;
+    this.sessionRejected = false;
     this.lastHomeProbe = this.now();
     // The cursor counts this node's own feed. The next sync replaces the cache with the new node's view,
     // and gives that node what only the cache has.

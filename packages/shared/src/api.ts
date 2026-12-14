@@ -292,6 +292,8 @@ export const ServerInfo = z.object({
   signup: z.enum(['open', 'invite', 'closed']),
   /** Addresses of all nodes, if this server is in a cluster. */
   nodes: z.array(z.string()).optional(),
+  /** Addresses taken out of the cluster, if any: a client stops waiting for what such a node may know. */
+  removed: z.array(z.string()).optional(),
   /** `false` until a node that just started has talked to its peers: its data may be behind. */
   synced: z.boolean().optional(),
 });

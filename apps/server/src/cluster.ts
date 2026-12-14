@@ -107,6 +107,16 @@ export class ClusterNode {
     return urls.sort();
   }
 
+  /**
+   * Addresses taken out of the cluster and not given to a new node since. A client that still has one in its
+   * list learns here that waiting for it is no use: it comes back only empty.
+   */
+  removed(): string[] {
+    const urls: string[] = [];
+    for (const [url, row] of this.store.nodesByUrl()) if (row.removed) urls.push(url);
+    return urls.sort();
+  }
+
   /** Whether this node has talked to its peers since it started, so that it is not serving old data. */
   synced(): boolean {
     return this.firstRoundDone;

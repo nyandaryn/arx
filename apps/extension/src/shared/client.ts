@@ -53,6 +53,7 @@ const EMPTY: VaultSnapshot = {
   syncing: false,
   lastSyncAt: null,
   syncError: null,
+  sessionRejected: false,
 };
 
 /** `VaultService` backed by the worker's vault. `ready` resolves with the first snapshot. */

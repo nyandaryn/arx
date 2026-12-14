@@ -165,7 +165,13 @@ function Unlocked() {
         <Brand />
         <span className="spacer" />
         <IconButton
-          label={snapshot.syncError ? `Ошибка синхронизации: ${snapshot.syncError}` : 'Синхронизировать'}
+          label={
+            snapshot.sessionRejected
+              ? 'Сессия завершена. Выйдите и войдите снова (Настройки)'
+              : snapshot.syncError
+                ? `Ошибка синхронизации: ${snapshot.syncError}`
+                : 'Синхронизировать'
+          }
           onClick={() => vault.sync().catch((e) => toast(describeError(e), { error: true }))}
         >
           <RefreshCw size={17} className={snapshot.syncing ? 'spin' : undefined} />

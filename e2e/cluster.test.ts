@@ -236,3 +236,41 @@ test('the failed node comes back, catches up, and clients return to it', async (
   await onB.close();
   expect(cspErrors).toEqual([]);
 }, 90_000);
+
+test('a session the server ended: the web vault asks to sign in, not for a connection', async () => {
+  const admin = (...args: string[]) => {
+    const run = Bun.spawnSync(['bun', join(ROOT, 'apps/server/src/cli.ts'), ...args], {
+      env: { ...process.env, ARX_DATA_DIR: join(tmp, 'a'), ARX_PUBLIC_URL: A, ARX_CLUSTER_SECRET: SECRET },
+      stdout: 'ignore',
+      stderr: 'inherit',
+    });
+    if (run.exitCode !== 0) throw new Error(`admin ${args.join(' ')} failed`);
+  };
+  const sync = web.getByRole('button', { name: 'Синхронизировать' });
+
+  // B is down, and the session ends on A. B may still know it, so the vault stays open on its cache, but
+  // it says what happened and how to go on.
+  nodeB.kill(9);
+  await nodeB.exited;
+  admin('logout', EMAIL);
+  await sync.click();
+  const again = web.getByRole('button', { name: 'Войти снова' });
+  await again.waitFor({ timeout: 20_000 });
+  expect(await web.getByText('Нет связи с сервером').count()).toBe(0);
+  expect(await web.getByText('Запись после возвращения').count()).toBeGreaterThan(0);
+  await again.click();
+  await web.getByRole('dialog').getByRole('button', { name: 'Войти снова' }).click();
+  await enter(web);
+  await web.getByText('Запись после возвращения').first().waitFor({ timeout: 20_000 });
+
+  // B is taken out of the cluster for good; this tab still has it in its list of nodes. When the session
+  // ends now, nobody is left to wait for: the login form, saying why.
+  admin('cluster-remove', B);
+  admin('logout', EMAIL);
+  await sync.click();
+  await web.getByRole('status').getByText('Сессия завершена').waitFor({ timeout: 20_000 });
+  expect(await web.getByText('Нет связи с сервером').count()).toBe(0);
+  await enter(web);
+  await web.getByText('Запись после возвращения').first().waitFor({ timeout: 20_000 });
+  await web.getByText(/^Синхронизировано в/).waitFor({ timeout: 20_000 });
+}, 120_000);
