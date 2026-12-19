@@ -20,7 +20,7 @@ import { fillEntry, matchesForUrl, sendToFrame } from './autofill.ts';
 import { scheduleClear } from './clipboard.ts';
 import { inlineHost } from './inline.ts';
 import { promptInfo, resolvePrompt } from './passkeys.ts';
-import { pendingView, resolvePending } from './save.ts';
+import { offerTyped, pendingView, resolvePending } from './save.ts';
 import { getSettings, getVault, updateSettings } from './state.ts';
 
 type Sender = chrome.runtime.MessageSender;
@@ -90,6 +90,10 @@ const trusted: Record<string, Handler> = {
   clipboardCopied: () => scheduleClear(),
   getSettings: () => getSettings(),
   updateSettings: (_s, patch: Partial<ExtensionSettings>) => updateSettings(patch),
+  tabPending: (_s, tabId: number) => pendingView(tabId),
+  tabResolvePending: (_s, tabId: number, action: 'save' | 'never' | 'dismiss') =>
+    resolvePending(tabId, action),
+  tabOfferTyped: (_s, tabId: number) => offerTyped(tabId),
 
   // Passkey prompt
   passkeyInfo: (_s, id: string) => promptInfo(id),

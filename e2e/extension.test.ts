@@ -483,6 +483,109 @@ test('the save bar fits its content while Arx is locked', async () => {
   await until(() => !page.frames().some((f) => f.url().includes('notification.html')));
 }, 60_000);
 
+/** The popup over a site's tab, as the save bar's «Разблокировать» opens it (as a page: headless has no toolbar). */
+async function popupFor(site: Page): Promise<Page> {
+  const url = site.url();
+  const worker = context.serviceWorkers()[0];
+  if (!worker) throw new Error('no service worker');
+  const tabId = await until(() =>
+    // Earlier tests left tabs on the same URL: the newest one is this page.
+    worker.evaluate(
+      async (u) => Math.max(0, ...(await chrome.tabs.query({ url: u })).map((t) => t.id ?? 0)) || null,
+      url,
+    ),
+  );
+  const page = track(await context.newPage());
+  await page.setViewportSize({ width: 380, height: 580 });
+  await page.goto(`chrome-extension://${extensionId}/popup.html?tab=${tabId}`);
+  return page;
+}
+
+async function lockVault() {
+  const vault = await popup();
+  const lock = vault.getByRole('button', { name: 'Заблокировать' });
+  const unlock = vault.getByRole('button', { name: 'Разблокировать' });
+  await lock.or(unlock).waitFor();
+  if (await lock.isVisible()) await lock.click();
+  await unlock.waitFor();
+  await vault.close();
+}
+
+async function savedLogin(username: string): Promise<string | null> {
+  const vault = await popup();
+  const password = await vault.evaluate(async (name) => {
+    const rpc = (method: string, ...args: unknown[]) =>
+      chrome.runtime.sendMessage({ type: 'rpc', method, args });
+    await rpc('ping');
+    for (let i = 0; i < 50; i++) {
+      const port = chrome.runtime.connect({ name: 'vault' });
+      const snapshot = await new Promise<{
+        entries: { item: { type: string; login?: { username: string; password: string } } }[];
+      }>((resolve) => port.onMessage.addListener((m) => m.type === 'snapshot' && resolve(m.snapshot)));
+      port.disconnect();
+      const hit = snapshot.entries.find((e) => e.item.type === 'login' && e.item.login?.username === name);
+      if (hit) return hit.item.login?.password ?? null;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    return null;
+  }, username);
+  await vault.close();
+  return password;
+}
+
+test('a login submitted while Arx is locked is offered in the popup right after unlocking', async () => {
+  await lockVault();
+  const page = track(await context.newPage());
+  await page.goto(`http://localhost:${site.port}/login`);
+  await page.locator('#username').fill('locked-dave');
+  await page.locator('#password').fill('dave-secret-pass');
+  await page.getByRole('button', { name: 'Войти' }).click();
+  await page.locator('#welcome').waitFor();
+  const bar = await frameOf(page, 'notification.html');
+  await bar.getByText('Arx заблокирован').waitFor();
+
+  const pop = await popupFor(page);
+  await pop.locator('input[type=password]').fill(MASTER);
+  await pop.getByRole('button', { name: 'Разблокировать' }).click();
+  const card = pop.locator('.popup-save');
+  await card.getByText('Сохранить пароль в Arx?').waitFor();
+  expect(await card.locator('.row-sub').textContent()).toBe('localhost · locked-dave');
+  await shot(pop, 'ext-14-popup-save-after-unlock');
+  await card.getByRole('button', { name: 'Сохранить', exact: true }).click();
+  await pop.getByText('Пароль сохранён').waitFor();
+  await until(() => !page.frames().some((f) => f.url().includes('notification.html')));
+  await pop.close();
+  expect(await savedLogin('locked-dave')).toBe('dave-secret-pass');
+  await page.close();
+}, 60_000);
+
+test('a login typed while Arx is locked is offered in the popup right after unlocking', async () => {
+  await lockVault();
+  const page = track(await context.newPage());
+  await page.goto(`http://localhost:${site.port}/login`);
+  await page.locator('#username').fill('erin');
+  await page.locator('#password').fill('erin-typed-secret');
+
+  const pop = await popupFor(page);
+  await pop.locator('input[type=password]').fill(MASTER);
+  await pop.getByRole('button', { name: 'Разблокировать' }).click();
+  const card = pop.locator('.popup-save');
+  await card.getByText('Сохранить пароль в Arx?').waitFor();
+  expect(await card.locator('.row-sub').textContent()).toBe('localhost · erin');
+  await card.getByRole('button', { name: 'Сохранить', exact: true }).click();
+  await pop.getByText('Пароль сохранён').waitFor();
+  await pop.close();
+  expect(await savedLogin('erin')).toBe('erin-typed-secret');
+
+  // Opening the popup again offers nothing: the login is saved, and only an unlock looks at typed fields.
+  const again = await popupFor(page);
+  await again.getByRole('button', { name: 'Заблокировать' }).waitFor();
+  await Bun.sleep(500);
+  expect(await again.locator('.popup-save').count()).toBe(0);
+  await again.close();
+  await page.close();
+}, 60_000);
+
 test('no page errors', () => {
   expect(pageErrors).toEqual([]);
 });

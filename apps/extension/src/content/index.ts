@@ -16,6 +16,7 @@ import {
   type PageResponse,
   type PageState,
   type TabMessage,
+  type TypedLogin,
 } from '../shared/messages.ts';
 import {
   deepActiveElement,
@@ -195,6 +196,14 @@ document.addEventListener(
   true,
 );
 
+/** A login typed into a visible form of this frame (the vault was locked, so nothing was offered yet). */
+function typedLogin(): TypedLogin | null {
+  const passwords = deepInputs().filter((i) => i.type === 'password' && isVisible(i));
+  const password = submittedPassword(passwords);
+  if (!password) return null;
+  return { username: usernameFor(password)?.value.trim() ?? '', password: password.value };
+}
+
 // ----------------------------------------------------------------------------------------- page state
 
 onMenuOpen((nonce) => send({ type: 'cs:inline-open', nonce }));
@@ -274,6 +283,9 @@ chrome.runtime.onMessage.addListener((message: TabMessage, sender, sendResponse)
     case 'tab:insert-password':
       insertPassword(message.password);
       sendResponse(true);
+      return;
+    case 'tab:collect-login':
+      sendResponse(typedLogin());
       return;
     default:
       return;

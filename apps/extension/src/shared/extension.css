@@ -63,6 +63,24 @@ body.popup #root {
 .popup-title {
   margin-bottom: 14px;
 }
+/* "Save this password?" right after an unlock in the popup. */
+.popup-save {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 10px 10px 0;
+  padding: 12px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--surface);
+  flex: 0 0 auto;
+}
+.popup-save-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
 .popup-fill-bar {
   position: sticky;
   bottom: -14px;

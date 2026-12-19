@@ -78,7 +78,15 @@ export type TabMessage =
   | { type: 'tab:inline-close' }
   | { type: 'tab:state'; state: PageState }
   /** Context menu "generate password": into the focused password field(s) of the clicked frame. */
-  | { type: 'tab:insert-password'; password: string };
+  | { type: 'tab:insert-password'; password: string }
+  /** Asked right after an unlock in the popup: a login typed into this frame's form, not yet submitted. */
+  | { type: 'tab:collect-login' };
+
+/** Reply to `tab:collect-login`. */
+export interface TypedLogin {
+  username: string;
+  password: string;
+}
 
 /** Pushed over long-lived ports: full snapshots to trusted pages, bare change pings to framed ones. */
 export type PortMessage =

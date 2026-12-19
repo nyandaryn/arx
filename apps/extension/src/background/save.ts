@@ -2,9 +2,12 @@
  * "Save this password?" after a login form is submitted.
  *
  * A content script reports the submitted credentials; the worker keeps them per tab (in session memory,
- * for up to two minutes, so the bar can still appear on the page the form navigated to) and asks the top
- * frame to show the bar. Nothing is stored in the vault until the user clicks in the bar, which is an
- * extension page.
+ * for up to five minutes, so the bar can still appear on the page the form navigated to and there is time
+ * to unlock a locked vault) and asks the top frame to show the bar. Nothing is stored in the vault until
+ * the user clicks in the bar or in the popup, both extension pages.
+ *
+ * Unlocking in the popup offers the save there at once: the login submitted while locked, or one typed into
+ * the active tab's form and not submitted yet.
  */
 import {
   baseDomain,
@@ -18,13 +21,13 @@ import {
   siteHost,
   withPasswordChange,
 } from '@arx/core';
-import type { PendingSave } from '../shared/messages.ts';
+import type { PendingSave, TypedLogin } from '../shared/messages.ts';
 import { sendToFrame } from './autofill.ts';
 import { getSettings, getVault, updateSettings } from './state.ts';
 
 const PENDING_KEY = 'pendingSaves';
 const USERNAME_KEY = 'lastUsernames';
-const TTL_MS = 2 * 60_000;
+const TTL_MS = 5 * 60_000;
 
 interface Stored {
   url: string;
@@ -97,6 +100,24 @@ export async function onSubmitted(
   map[tabId] = { url, username: user, password, at: Date.now() };
   await writeMap(PENDING_KEY, map);
   await sendToFrame(tabId, 0, { type: 'tab:save-bar', show: true });
+}
+
+/**
+ * After an unlock in the popup: when nothing was submitted on the tab, a login typed into its form becomes
+ * the pending save. The URL is the frame's own (from the browser), never the page's word; the top frame
+ * goes first.
+ */
+export async function offerTyped(tabId: number): Promise<void> {
+  if (await hasPending(tabId)) return;
+  const frames = (await chrome.webNavigation.getAllFrames({ tabId })) ?? [];
+  frames.sort((a, b) => (a.frameId === 0 ? -1 : b.frameId === 0 ? 1 : 0));
+  for (const frame of frames) {
+    if (!parseWebUrl(frame.url)) continue;
+    const typed = await sendToFrame<TypedLogin | null>(tabId, frame.frameId, { type: 'tab:collect-login' });
+    if (!typed || typeof typed.password !== 'string' || !typed.password) continue;
+    await onSubmitted(tabId, frame.url, String(typed.username ?? ''), typed.password);
+    return;
+  }
 }
 
 async function stored(tabId: number): Promise<Stored | null> {

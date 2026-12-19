@@ -41,8 +41,9 @@ import {
   ShieldCheck,
   Wand2,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { rpc } from '../shared/client.ts';
+import type { PendingSave } from '../shared/messages.ts';
 import { SettingsView } from './Settings.tsx';
 
 type Tab = 'site' | 'all' | 'codes' | 'generator' | 'settings';
@@ -58,10 +59,22 @@ interface ActiveTab {
   url: string;
 }
 
+/**
+ * The tab the popup acts on: the active tab of its window, or `?tab=<id>` when popup.html is opened as a
+ * page of its own (the end-to-end tests do: a headless browser has no toolbar popup).
+ */
 function useActiveTab(): ActiveTab | null {
   const [tab, setTab] = useState<ActiveTab | null>(null);
   useEffect(() => {
-    void chrome.tabs.query({ active: true, currentWindow: true }).then(([t]) => {
+    const given = Number(new URLSearchParams(window.location.search).get('tab'));
+    const found =
+      Number.isInteger(given) && given > 0
+        ? chrome.tabs.get(given).then(
+            (t) => [t],
+            () => [],
+          )
+        : chrome.tabs.query({ active: true, currentWindow: true });
+    void found.then(([t]) => {
       if (t?.id !== undefined && t.url) setTab({ id: t.id, windowId: t.windowId, url: t.url });
     });
   }, []);
@@ -70,12 +83,74 @@ function useActiveTab(): ActiveTab | null {
 
 export function App() {
   const snapshot = useSnapshot();
+  // Unlocked in this popup: a login typed on the page while locked is offered for saving right away.
+  const sawLocked = useRef(false);
+  if (snapshot.status === 'locked') sawLocked.current = true;
   if (snapshot.status === 'logged-out') return <AuthScreen serverEditable />;
   if (snapshot.status === 'locked') return <UnlockScreen />;
-  return <Unlocked />;
+  return <Unlocked justUnlocked={sawLocked.current} />;
 }
 
-function Unlocked() {
+/** "Save this password?" for the active tab: what was submitted (or typed) there while Arx was locked. */
+function SaveCard({ tabId, justUnlocked }: { tabId: number; justUnlocked: boolean }) {
+  const toast = useToast();
+  const [pending, setPending] = useState<PendingSave | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      if (justUnlocked) await rpc('tabOfferTyped', tabId).catch(() => undefined);
+      const view = await rpc<PendingSave | null>('tabPending', tabId).catch(() => null);
+      if (!cancelled) setPending(view && !view.locked ? view : null);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [tabId, justUnlocked]);
+
+  if (!pending) return null;
+
+  const resolve = async (action: 'save' | 'never' | 'dismiss') => {
+    setBusy(true);
+    try {
+      await rpc('tabResolvePending', tabId, action);
+      if (action === 'save') toast(pending.kind === 'update' ? 'Пароль обновлён' : 'Пароль сохранён');
+      setPending(null);
+    } catch (e) {
+      toast(describeError(e), { error: true });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="popup-save">
+      <div className="row-title">
+        {pending.kind === 'update'
+          ? `Обновить пароль в «${pending.entryName ?? pending.host}»?`
+          : 'Сохранить пароль в Arx?'}
+      </div>
+      <div className="row-sub">
+        {pending.host}
+        {pending.username ? ` · ${pending.username}` : ''}
+      </div>
+      <div className="popup-save-actions">
+        <Button size="sm" variant="primary" busy={busy} onClick={() => void resolve('save')}>
+          {pending.kind === 'update' ? 'Обновить' : 'Сохранить'}
+        </Button>
+        <Button size="sm" disabled={busy} onClick={() => void resolve('dismiss')}>
+          Не сейчас
+        </Button>
+        <Button size="sm" variant="ghost" disabled={busy} onClick={() => void resolve('never')}>
+          Никогда для сайта
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function Unlocked({ justUnlocked }: { justUnlocked: boolean }) {
   const snapshot = useSnapshot();
   const vault = useVault();
   const platform = usePlatform();
@@ -184,6 +259,8 @@ function Unlocked() {
           <Lock size={17} />
         </IconButton>
       </header>
+
+      {activeTab && page && <SaveCard tabId={activeTab.id} justUnlocked={justUnlocked} />}
 
       {(tab === 'site' || tab === 'all' || tab === 'codes') && (
         <div className="popup-search">
